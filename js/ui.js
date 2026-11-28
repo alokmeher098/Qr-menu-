@@ -112,6 +112,30 @@
       (upi ? '<div class="r-upi">' + UI.qrSvg(upi) + '<div class="r-small">Scan with any UPI app to pay ' + m(b.total) + '<br>' + e(s.upiId) + '</div></div>' : '') +
       '<div class="r-small r-foot">' + e(s.billFooter || '') + '</div></div>';
   };
+  // Plain-text bill for WhatsApp (bold with *stars*).
+  UI.billText = function (b, s) {
+    var m = function (n) { return UI.money(n, s.currency); }, L = [];
+    L.push('*' + s.name + '*');
+    if (s.gstin) L.push('GSTIN: ' + s.gstin);
+    L.push('Bill No: ' + b.number + ' | Table: ' + b.table, UI.dateTime(b.created_at), '');
+    b.lines.forEach(function (l) { L.push(l.qty + ' x ' + l.name + ' = ' + m(l.amount)); });
+    L.push('', 'Sub total: ' + m(b.subtotal));
+    if (b.discount) L.push('Discount: -' + m(b.discount));
+    if (b.gst_rate) L.push('CGST @ ' + b.gst_rate / 2 + '%: ' + m(b.cgst), 'SGST @ ' + b.gst_rate / 2 + '%: ' + m(b.sgst));
+    if (b.round_off) L.push('Round off: ' + b.round_off.toFixed(2));
+    L.push('*TOTAL: ' + m(b.total) + '*');
+    if (b.status === 'paid') L.push('PAID by ' + b.method);
+    else if (b.status === 'cancelled') L.push('CANCELLED');
+    else if (s.upiId) L.push('', 'Pay by UPI: ' + s.upiId);
+    if (s.billFooter) L.push('', s.billFooter);
+    return L.join('\n');
+  };
+  // WhatsApp link. phone: 10-digit Indian number or with country code; empty = choose contact in WhatsApp.
+  UI.waLink = function (phone, text) {
+    var d = String(phone || '').replace(/\D/g, '').replace(/^0+/, '');
+    if (d.length === 10) d = '91' + d;
+    return 'https://wa.me/' + d + '?text=' + encodeURIComponent(text);
+  };
   UI.receiptCss =
     '.receipt{width:302px;max-width:100%;margin:0 auto;background:#fff;color:#000;font:13px/1.35 ui-monospace,Menlo,Consolas,monospace;padding:16px 14px;border:1px dashed #bbb}' +
     '.receipt .r-logo{display:block;max-width:90px;max-height:70px;margin:0 auto 6px}' +
