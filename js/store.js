@@ -25,6 +25,7 @@
   function r2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
   function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
   function fail(msg) { var e = new Error(msg); e.userMessage = msg; throw e; }
+  function dayKey(t) { var d = new Date(t == null ? Date.now() : t); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function dayStart(t) { var d = new Date(t == null ? Date.now() : t); d.setHours(0, 0, 0, 0); return d.getTime(); }
   function emit() { listeners.slice().forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }
   function promise(fn) { return new Promise(function (res) { res(fn()); }); }
@@ -66,7 +67,7 @@
         address: '12 MG Road, Bhubaneswar 751001', phone: '+91 98765 43210', gstin: '21ABCDE1234F1Z5', fssai: '12345678901234',
         gstRate: 5, upiId: 'saffrontable@upi', upiName: 'Saffron Table', tables: 12, kitchenPin: '1111', adminPin: '1234', billFooter: 'Thank you! Visit again.'
       },
-      items: items, orders: [], bills: [], feedback: [], calls: [], billCounter: 0, sample: true
+      items: items, orders: [], bills: [], feedback: [], calls: [], expenses: [], staff: [], attendance: [], billCounter: 0, sample: true
     };
     var now = Date.now(), byName = {};
     items.forEach(function (i) { byName[i.name] = i; });
@@ -90,6 +91,50 @@
     past(3, 6, [['Hara Bhara Kebab', 1], ['Mutton Rogan Josh', 1], ['Tandoori Roti', 4]], 'preparing');
     var num = 0;
     d.orders.sort(function (a, b) { return Date.parse(a.created_at) - Date.parse(b.created_at); }).forEach(function (o) { o.number = ++num; });
+    // ---- past 2 months of paid bills, expenses, staff and attendance, so reports are not empty
+    var rnd = (function () { var x = 7; return function () { x = (x * 16807) % 2147483647; return (x - 1) / 2147483646; }; })();
+    for (var back = 62; back >= 1; back--) {
+      var day0 = dayStart(now - back * 864e5), nb = 7 + Math.floor(rnd() * 9);
+      for (var k = 0; k < nb; k++) {
+        var t0 = day0 + (11 + rnd() * 11) * 36e5, ls = [], used = {};
+        for (var j = 0, nl = 2 + Math.floor(rnd() * 3); j < nl; j++) {
+          var it = items[Math.floor(Math.pow(rnd(), 1.6) * items.length)];
+          if (used[it.id]) continue; used[it.id] = 1;
+          ls.push({ name: it.name, price: it.price, qty: 1 + Math.floor(rnd() * 2) });
+        }
+        var fake = { table: String(1 + Math.floor(rnd() * 12)), items: ls };
+        var pb = makeBill(d, [fake], 0, '');
+        pb.order_ids = []; pb.status = 'paid'; pb.method = rnd() < 0.55 ? 'UPI' : rnd() < 0.75 ? 'Cash' : 'Card';
+        pb.created_at = iso(t0); pb.paid_at = iso(t0 + 9e5); pb.sample = true;
+      }
+    }
+    d.bills.sort(function (a, b) { return Date.parse(a.created_at) - Date.parse(b.created_at); });
+    d.bills.forEach(function (b, i) { b.number = i + 1; });
+    d.billCounter = d.bills.length;
+    var mStart = new Date(now); mStart.setDate(1); mStart.setHours(0, 0, 0, 0);
+    var prevM = new Date(mStart); prevM.setMonth(prevM.getMonth() - 1);
+    function exp(dt, title, cat, amt) { d.expenses.push({ id: uid(), day: dayKey(dt), title: title, category: cat, amount: amt, created_at: iso(dt), sample: true }); }
+    [prevM.getTime(), mStart.getTime()].forEach(function (m0) {
+      exp(m0, 'Shop rent', 'Rent', 45000);
+      exp(m0 + 4 * 864e5, 'Electricity bill', 'Utilities', 6200);
+      exp(m0 + 2 * 864e5, 'Staff salary (advance)', 'Salary', 18000);
+    });
+    for (var e = 0; e <= 62; e++) {
+      var dt = dayStart(now - e * 864e5) + 9 * 36e5;
+      if (dt > now) continue;
+      exp(dt, 'Sabzi mandi', 'Kitchen', 600 + Math.round(rnd() * 8) * 50);
+      if (e % 3 === 0) exp(dt + 36e5, 'Sharma Dairy (milk, paneer)', 'Vendor', 1800 + Math.round(rnd() * 10) * 100);
+      if (e % 9 === 4) exp(dt + 72e5, 'Gas cylinder', 'Utilities', 1100);
+    }
+    d.staff = [['Ravi Kumar', 'Chef', '9 AM – 6 PM'], ['Pooja Das', 'Cashier', '10 AM – 7 PM'], ['Suresh Nayak', 'Waiter', '11 AM – 10 PM'], ['Amit Sahu', 'Helper', '9 AM – 6 PM']]
+      .map(function (r, i) { return { id: uid(), name: r[0], role: r[1], shift: r[2], phone: '', active: true, created_at: iso(now - 90 * 864e5 + i), sample: true }; });
+    for (var a = 1; a <= 62; a++) {
+      d.staff.forEach(function (st) {
+        var r = rnd(), stt = r < 0.86 ? 'present' : r < 0.92 ? 'half' : r < 0.97 ? 'absent' : 'leave';
+        d.attendance.push({ id: uid(), staff_id: st.id, day: dayKey(now - a * 864e5), status: stt, at: iso(now - a * 864e5), sample: true });
+      });
+    }
+    d.staff.slice(0, 3).forEach(function (st) { d.attendance.push({ id: uid(), staff_id: st.id, day: dayKey(now), status: 'present', at: iso(now), sample: true }); });
     d.feedback = [
       { id: uid(), order_id: '', table: '2', food: 5, service: 5, comment: 'Dal makhani was excellent. Fast service!', created_at: iso(now - 140 * 6e4), sample: true },
       { id: uid(), order_id: '', table: '7', food: 4, service: 5, comment: 'Biryani was good, a bit less spicy would be nice.', created_at: iso(now - 100 * 6e4), sample: true },
@@ -124,6 +169,7 @@
     if (demoDb) return demoDb;
     try { demoDb = JSON.parse(localStorage.getItem(KEY)); } catch (e) { demoDb = null; }
     if (!demoDb || !demoDb.settings) { demoDb = seed(); dsave(true); }
+    ['expenses', 'staff', 'attendance'].forEach(function (k) { if (!demoDb[k]) demoDb[k] = []; });
     return demoDb;
   }
   function dsave(quiet) {
@@ -134,7 +180,7 @@
   if (!LIVE) window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === null) { demoDb = null; emit(); } });
 
   // =================================================================== LIVE DATA (Supabase)
-  var live = { settings: null, items: [], orders: [], bills: [], feedback: [], calls: [], fb: {}, sv: 0, mv: 0 };
+  var live = { settings: null, items: [], orders: [], bills: [], feedback: [], calls: [], expenses: [], staff: [], attendance: [], fb: {}, sv: 0, mv: 0 };
   var track = [], pollT = null, lastSig = '', online = true;
 
   function rpc(fn, args) {
@@ -173,7 +219,7 @@
     return list;
   }
   function changed() {
-    var sig = JSON.stringify([live.settings, live.mv, live.orders, live.bills, live.feedback.length, live.feedback[0] && live.feedback[0].id, live.calls, live.fb]);
+    var sig = JSON.stringify([live.settings, live.mv, live.orders, live.bills, live.feedback.length, live.feedback[0] && live.feedback[0].id, live.calls, live.fb, live.expenses, live.staff, live.attendance]);
     if (sig !== lastSig) { lastSig = sig; emit(); }
   }
   function loadSettings() { return rpc('qm_public').then(function (s) { live.settings = normS(s); live.sv = s.settings_version; live.mv0 = s.menu_version; offset = Date.parse(s.now) - Date.now(); }); }
@@ -182,7 +228,7 @@
     if (v.now) offset = Date.parse(v.now) - Date.now();
     var jobs = [];
     if (v.sv !== live.sv) jobs.push(loadSettings());
-    if (v.mv !== live.mv && (role === 'guest' || role === 'admin')) jobs.push(loadMenu());
+    if (v.mv !== live.mv && role !== 'kitchen') jobs.push(loadMenu());
     live.mv = v.mv;
     return Promise.all(jobs);
   }
@@ -194,7 +240,7 @@
         live.fb = {}; (d.fb || []).forEach(function (id) { live.fb[id] = 1; });
         return versions(d);
       });
-    } else if (role === 'kitchen') {
+    } else if (role === 'kitchen' || role === 'waiter') {
       p = rpc('qm_kitchen', { p_pin: pin }).then(function (d) { live.orders = (d.orders || []).map(norm); live.calls = (d.calls || []).map(norm); return versions(d); });
     } else if (role === 'admin') {
       var since = iso(Date.now() + offset - (first ? 32 * 864e5 : 36 * 36e5));
@@ -202,6 +248,7 @@
         upsert(live.orders, d.orders); upsert(live.bills, d.bills); upsert(live.feedback, d.feedback);
         live.feedback.sort(function (a, b) { return Date.parse(b.created_at) - Date.parse(a.created_at); });
         live.calls = (d.calls || []).map(norm);
+        upsert(live.expenses, d.expenses); live.staff = d.staff || []; upsert(live.attendance, d.attendance);
         return versions(d);
       });
     } else return Promise.resolve();
@@ -212,7 +259,7 @@
   }
   function startPolling() {
     if (pollT) return;
-    var ms = role === 'kitchen' ? 3000 : role === 'admin' ? 5000 : 4000;
+    var ms = role === 'kitchen' || role === 'waiter' ? 3000 : role === 'admin' ? 5000 : 4000;
     pollT = setInterval(function () { if (!document.hidden) poll(); }, ms);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
   }
@@ -237,16 +284,32 @@
     feedback: function () { return clone(C().feedback).sort(function (a, b) { return Date.parse(b.created_at) - Date.parse(a.created_at); }); },
     hasFeedback: function (orderId) { return LIVE ? !!live.fb[orderId] || live.feedback.some(function (f) { return f.order_id === orderId; }) : ddb().feedback.some(function (f) { return f.order_id === orderId; }); },
     hasSample: function () { return !LIVE && !!ddb().sample; },
+    dayKey: dayKey,
+    // days are 'YYYY-MM-DD' strings, both ends included
+    expenses: function (from, to) { return clone(C().expenses.filter(function (e) { return e.day >= from && e.day <= to; })).sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : Date.parse(a.created_at) - Date.parse(b.created_at); }); },
+    staff: function (all) { return clone(C().staff.filter(function (x) { return all || x.active; })); },
+    attendance: function (from, to) { return clone(C().attendance.filter(function (a) { return a.day >= from && a.day <= (to || from); })); },
+    // Bills, expenses and attendance for any period (also older months), for reports.
+    range: function (from, to) {
+      if (LIVE) return rpc('qm_range', { p_pin: pin, p_from: from, p_to: to }).then(function (d) {
+        return { bills: (d.bills || []).map(norm), expenses: d.expenses || [], attendance: d.attendance || [], staff: d.staff || [] };
+      });
+      return promise(function () {
+        var d = ddb();
+        return clone({ bills: d.bills.filter(function (b) { var k = dayKey(Date.parse(b.created_at)); return k >= from && k <= to; }),
+          expenses: DB.expenses(from, to), attendance: DB.attendance(from, to), staff: d.staff });
+      });
+    },
 
     // ------------------------------------------------------------- start-up & sign-in
-    // role: 'guest' | 'kitchen' | 'admin'. Resolves when the data is loaded.
+    // role: 'guest' | 'kitchen' | 'waiter' | 'admin' (the waiter signs in with the kitchen PIN). Resolves when the data is loaded.
     init: function (r, opts) {
       role = r; opts = opts || {};
       if (!LIVE) { ddb(); return Promise.resolve(); }
       if (opts.track) track = opts.track.slice(0, 30);
       pin = pinStore(r);
       var first = [loadSettings()];
-      if (r === 'guest' || r === 'admin') first.push(loadMenu());
+      if (r !== 'kitchen') first.push(loadMenu());
       return Promise.all(first).then(function () { live.mv = live.mv0; return poll(true); }).then(function () { lastSig = ''; changed(); startPolling(); });
     },
     track: function (id) { if (LIVE && track.indexOf(id) < 0) { track.unshift(id); track = track.slice(0, 30); return poll(); } return Promise.resolve(); },
@@ -254,10 +317,10 @@
       p = String(p || '').trim();
       if (!LIVE) return promise(function () {
         var s = ddb().settings;
-        if (p !== String(s.adminPin) && !(r === 'kitchen' && p === String(s.kitchenPin))) fail('Wrong PIN.');
+        if (p !== String(s.adminPin) && !(r !== 'admin' && p === String(s.kitchenPin))) fail('Wrong PIN.');
         pinStore(r, p);
       });
-      return rpc('qm_check', { p_role: r, p_pin: p }).then(function () { pinStore(r, p); pin = p; });
+      return rpc('qm_check', { p_role: r === 'admin' ? 'admin' : 'kitchen', p_pin: p }).then(function () { pinStore(r, p); pin = p; });
     },
     restore: function (r) { var p = pinStore(r); return p ? DB.login(r, p).then(function () { return true; }, function () { pinStore(r, null); return false; }) : Promise.resolve(false); },
     logout: function (r) { pinStore(r, null); pin = ''; },
@@ -419,13 +482,59 @@
         b.status = 'cancelled'; dsave();
       });
     },
+    // ------------------------------------------------------------- expenses, staff, attendance (admin)
+    saveExpense: function (x) {
+      if (LIVE) return rpc('qm_save_expense', { p_pin: pin, p_data: x }).then(function (e) { upsert(live.expenses, [e]); changed(); return clone(e); });
+      return promise(function () {
+        var d = ddb(), title = String(x.title || '').trim().slice(0, 80), amt = Number(x.amount);
+        if (!title) fail('Please write what the money was spent on.');
+        if (x.amount === '' || x.amount == null || !(amt >= 0)) fail('Please enter the amount.');
+        var c = { title: title, amount: r2(amt), category: String(x.category || '').trim().slice(0, 30) || 'Other', day: /^\d{4}-\d\d-\d\d$/.test(x.day) ? x.day : dayKey() };
+        var ex = x.id && d.expenses.find(function (e) { return e.id === x.id; });
+        if (ex) Object.assign(ex, c); else { ex = Object.assign({ id: uid(), created_at: iso() }, c); d.expenses.push(ex); }
+        dsave(); return clone(ex);
+      });
+    },
+    deleteExpense: function (id) {
+      if (LIVE) return rpc('qm_delete_expense', { p_pin: pin, p_id: id }).then(function () { live.expenses = live.expenses.filter(function (e) { return e.id !== id; }); changed(); });
+      return promise(function () { var d = ddb(); d.expenses = d.expenses.filter(function (e) { return e.id !== id; }); dsave(); });
+    },
+    saveStaff: function (x) {
+      if (LIVE) return rpc('qm_save_staff', { p_pin: pin, p_data: x }).then(function (st) { upsert(live.staff, [st]); changed(); return clone(st); });
+      return promise(function () {
+        var d = ddb(), name = String(x.name || '').trim().slice(0, 60);
+        if (!name) fail('Please enter the name.');
+        var c = { name: name, role: String(x.role || '').trim().slice(0, 30), shift: String(x.shift || '').trim().slice(0, 30), phone: String(x.phone || '').trim().slice(0, 20), active: x.active !== false };
+        var ex = x.id && d.staff.find(function (s) { return s.id === x.id; });
+        if (ex) Object.assign(ex, c); else { ex = Object.assign({ id: uid(), created_at: iso() }, c); d.staff.push(ex); }
+        dsave(); return clone(ex);
+      });
+    },
+    // status: 'present' | 'half' | 'absent' | 'leave' | '' (remove)
+    markAttendance: function (staffId, day, status) {
+      if (LIVE) return rpc('qm_mark_attendance', { p_pin: pin, p_staff: staffId, p_day: day, p_status: status || '' }).then(function (a) {
+        live.attendance = live.attendance.filter(function (x) { return !(x.staff_id === staffId && x.day === day); });
+        if (a && a.id) live.attendance.push(a);
+        changed();
+      });
+      return promise(function () {
+        var d = ddb();
+        if (day > dayKey(Date.now() + 864e5)) fail('Attendance cannot be marked for a future day.');
+        d.attendance = d.attendance.filter(function (x) { return !(x.staff_id === staffId && x.day === day); });
+        if (status) d.attendance.push({ id: uid(), staff_id: staffId, day: day, status: status, at: iso() });
+        dsave();
+      });
+    },
     // demo only
     clearSample: function () {
       return promise(function () {
         if (LIVE) return;
         var d = ddb();
         d.orders = d.orders.filter(function (o) { return !o.sample; }); d.bills = d.bills.filter(function (b) { return !b.sample; });
-        d.feedback = d.feedback.filter(function (f) { return !f.sample; }); d.sample = false; dsave();
+        d.feedback = d.feedback.filter(function (f) { return !f.sample; });
+        ['expenses', 'staff', 'attendance'].forEach(function (k) { d[k] = d[k].filter(function (x) { return !x.sample; }); });
+        d.billCounter = d.bills.reduce(function (m, b) { return Math.max(m, b.number); }, 0);
+        d.sample = false; dsave();
       });
     },
     reset: function () { return promise(function () { if (LIVE) return; demoDb = seed(); dsave(); }); }

@@ -120,6 +120,36 @@ create table if not exists public.qm_calls (
 
 create table if not exists public.qm_pin_fails (at timestamptz not null default now());
 
+create table if not exists public.qm_expenses (
+  id uuid primary key default gen_random_uuid(),
+  day date not null,
+  title text not null check (char_length(title) between 1 and 80),
+  category text not null default 'Other' check (char_length(category) between 1 and 30),
+  amount numeric(10,2) not null check (amount >= 0),
+  created_at timestamptz not null default now()
+);
+create index if not exists qm_expenses_day on public.qm_expenses (day desc);
+
+create table if not exists public.qm_staff (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 1 and 60),
+  role text not null default '' check (char_length(role) <= 30),
+  shift text not null default '' check (char_length(shift) <= 30),
+  phone text not null default '' check (char_length(phone) <= 20),
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.qm_attendance (
+  id uuid primary key default gen_random_uuid(),
+  staff_id uuid not null references public.qm_staff(id) on delete cascade,
+  day date not null,
+  status text not null check (status in ('present','half','absent','leave')),
+  at timestamptz not null default now(),
+  unique (staff_id, day)
+);
+create index if not exists qm_attendance_day on public.qm_attendance (day desc);
+
 alter table public.qm_settings enable row level security;
 alter table public.qm_items enable row level security;
 alter table public.qm_orders enable row level security;
@@ -127,8 +157,12 @@ alter table public.qm_bills enable row level security;
 alter table public.qm_feedback enable row level security;
 alter table public.qm_calls enable row level security;
 alter table public.qm_pin_fails enable row level security;
+alter table public.qm_expenses enable row level security;
+alter table public.qm_staff enable row level security;
+alter table public.qm_attendance enable row level security;
 revoke all on public.qm_settings, public.qm_items, public.qm_orders, public.qm_bills,
-  public.qm_feedback, public.qm_calls, public.qm_pin_fails from anon, authenticated;
+  public.qm_feedback, public.qm_calls, public.qm_pin_fails,
+  public.qm_expenses, public.qm_staff, public.qm_attendance from anon, authenticated;
 
 -- ---------------------------------------------------------------- helpers (not callable from the website)
 -- Returns null when the PIN is right, otherwise an error message. It never raises an error,
@@ -314,9 +348,14 @@ end $$;
 create or replace function public.qm_admin(p_pin text, p_since timestamptz)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare err text := public.qm_pin_error('admin', p_pin); since timestamptz := greatest(coalesce(p_since, now()), now() - interval '40 days');
+  tz text := coalesce((select tz from public.qm_settings where id = 1), 'Asia/Kolkata'); d0 date;
 begin
   if err is not null then return jsonb_build_object('error', err); end if;
+  d0 := (since at time zone tz)::date - 1;
   return public.qm_versions() || jsonb_build_object(
+    'expenses', coalesce((select jsonb_agg(to_jsonb(e) order by e.day, e.created_at) from public.qm_expenses e where e.day >= d0 or e.created_at >= since), '[]'::jsonb),
+    'staff', coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at) from public.qm_staff x), '[]'::jsonb),
+    'attendance', coalesce((select jsonb_agg(to_jsonb(a)) from public.qm_attendance a where a.day >= d0 or a.at >= since), '[]'::jsonb),
     'orders', coalesce((select jsonb_agg(to_jsonb(o) order by o.created_at) from public.qm_orders o where o.created_at >= since), '[]'::jsonb),
     'bills', coalesce((select jsonb_agg(to_jsonb(b) order by b.created_at) from public.qm_bills b
                         where b.created_at >= since or b.paid_at >= since or b.status = 'unpaid'), '[]'::jsonb),
@@ -494,6 +533,91 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- ---------------------------------------------------------------- expenses, staff, attendance (admin PIN)
+create or replace function public.qm_save_expense(p_pin text, p_data jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare err text := public.qm_pin_error('admin', p_pin); d jsonb := coalesce(p_data, '{}'::jsonb); e public.qm_expenses;
+  t text := btrim(left(coalesce(d->>'title', ''), 80)); a numeric; dy date;
+begin
+  if err is not null then return jsonb_build_object('error', err); end if;
+  if t = '' then return jsonb_build_object('error', 'Please write what the money was spent on.'); end if;
+  a := nullif(d->>'amount', '')::numeric;
+  if a is null or a < 0 or a > 99999999 then return jsonb_build_object('error', 'Please enter the amount.'); end if;
+  dy := coalesce(nullif(d->>'day', '')::date, current_date);
+  if nullif(d->>'id', '') is not null and exists (select 1 from public.qm_expenses where id = (d->>'id')::uuid) then
+    update public.qm_expenses set title = t, amount = round(a, 2), day = dy,
+      category = coalesce(nullif(btrim(left(d->>'category', 30)), ''), 'Other') where id = (d->>'id')::uuid returning * into e;
+  else
+    insert into public.qm_expenses (day, title, category, amount)
+    values (dy, t, coalesce(nullif(btrim(left(d->>'category', 30)), ''), 'Other'), round(a, 2)) returning * into e;
+  end if;
+  return to_jsonb(e);
+exception when invalid_text_representation or invalid_datetime_format or datetime_field_overflow then
+  return jsonb_build_object('error', 'Please check the date and amount.');
+end $$;
+
+create or replace function public.qm_delete_expense(p_pin text, p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare err text := public.qm_pin_error('admin', p_pin);
+begin
+  if err is not null then return jsonb_build_object('error', err); end if;
+  delete from public.qm_expenses where id = p_id;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.qm_save_staff(p_pin text, p_data jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare err text := public.qm_pin_error('admin', p_pin); d jsonb := coalesce(p_data, '{}'::jsonb); x public.qm_staff;
+  nm text := btrim(left(coalesce(d->>'name', ''), 60));
+begin
+  if err is not null then return jsonb_build_object('error', err); end if;
+  if nm = '' then return jsonb_build_object('error', 'Please enter the name.'); end if;
+  if nullif(d->>'id', '') is not null and exists (select 1 from public.qm_staff where id = (d->>'id')::uuid) then
+    update public.qm_staff set name = nm, role = btrim(left(coalesce(d->>'role', ''), 30)), shift = btrim(left(coalesce(d->>'shift', ''), 30)),
+      phone = btrim(left(coalesce(d->>'phone', ''), 20)), active = coalesce((d->>'active')::boolean, true)
+    where id = (d->>'id')::uuid returning * into x;
+  else
+    if (select count(*) from public.qm_staff) >= 200 then return jsonb_build_object('error', 'Too many staff.'); end if;
+    insert into public.qm_staff (name, role, shift, phone)
+    values (nm, btrim(left(coalesce(d->>'role', ''), 30)), btrim(left(coalesce(d->>'shift', ''), 30)), btrim(left(coalesce(d->>'phone', ''), 20))) returning * into x;
+  end if;
+  return to_jsonb(x);
+end $$;
+
+-- p_status '' removes the mark for that day.
+create or replace function public.qm_mark_attendance(p_pin text, p_staff uuid, p_day date, p_status text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare err text := public.qm_pin_error('admin', p_pin); a public.qm_attendance;
+begin
+  if err is not null then return jsonb_build_object('error', err); end if;
+  if p_day is null or p_day > current_date + 1 then return jsonb_build_object('error', 'Attendance cannot be marked for a future day.'); end if;
+  if coalesce(p_status, '') = '' then
+    delete from public.qm_attendance where staff_id = p_staff and day = p_day;
+    return jsonb_build_object('ok', true, 'removed', true);
+  end if;
+  if p_status not in ('present','half','absent','leave') then return jsonb_build_object('error', 'Unknown status.'); end if;
+  if not exists (select 1 from public.qm_staff where id = p_staff) then return jsonb_build_object('error', 'Staff not found.'); end if;
+  insert into public.qm_attendance (staff_id, day, status) values (p_staff, p_day, p_status)
+  on conflict (staff_id, day) do update set status = excluded.status, at = now()
+  returning * into a;
+  return to_jsonb(a);
+end $$;
+
+-- Everything for a report period (dates are the restaurant's local dates, both included).
+create or replace function public.qm_range(p_pin text, p_from date, p_to date)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare err text := public.qm_pin_error('admin', p_pin); tz text := coalesce((select tz from public.qm_settings where id = 1), 'Asia/Kolkata');
+begin
+  if err is not null then return jsonb_build_object('error', err); end if;
+  if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 92 then return jsonb_build_object('error', 'Please choose up to 3 months.'); end if;
+  return jsonb_build_object(
+    'bills', coalesce((select jsonb_agg(to_jsonb(b) order by b.created_at) from public.qm_bills b
+                       where (b.created_at at time zone tz)::date between p_from and p_to), '[]'::jsonb),
+    'expenses', coalesce((select jsonb_agg(to_jsonb(e) order by e.day, e.created_at) from public.qm_expenses e where e.day between p_from and p_to), '[]'::jsonb),
+    'attendance', coalesce((select jsonb_agg(to_jsonb(a)) from public.qm_attendance a where a.day between p_from and p_to), '[]'::jsonb),
+    'staff', coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at) from public.qm_staff x), '[]'::jsonb));
+end $$;
+
 -- First-time setup, run by you in the SQL Editor (the website cannot call it).
 create or replace function public.qm_setup(p_name text, p_kitchen_pin text, p_admin_pin text)
 returns text language plpgsql security definer set search_path = '' as $$
@@ -517,7 +641,8 @@ begin
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.proname in ('qm_public', 'qm_menu', 'qm_place_order', 'qm_guest', 'qm_call', 'qm_add_feedback', 'qm_check', 'qm_kitchen',
                      'qm_update_order', 'qm_done_call', 'qm_admin', 'qm_save_settings', 'qm_save_item', 'qm_set_available',
-                     'qm_delete_item', 'qm_move_item', 'qm_create_bill', 'qm_pay_bill', 'qm_cancel_bill') then
+                     'qm_delete_item', 'qm_move_item', 'qm_create_bill', 'qm_pay_bill', 'qm_cancel_bill',
+                     'qm_save_expense', 'qm_delete_expense', 'qm_save_staff', 'qm_mark_attendance', 'qm_range') then
       execute format('grant execute on function %s to anon, authenticated', f.sig);
     end if;
   end loop;

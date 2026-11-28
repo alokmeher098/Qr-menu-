@@ -31,11 +31,11 @@
   header { background: var(--ink); color: #fff; }
   header .wrap { display: flex; align-items: center; gap: 14px; padding-top: 12px; padding-bottom: 12px; flex-wrap: wrap; }
   header .logo { width: 34px; height: 34px; border-radius: 9px; object-fit: cover; background: #fff; }
-  header h1 { flex: 1; font-size: 18px; }
+  header h1 { flex: 1; font-size: 18px; min-width: 150px; }
   header a, header button { color: #fff; opacity: .85; font-weight: 700; font-size: 14px; text-decoration: none; }
   nav { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
   nav .wrap { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
-  nav button { padding: 13px 12px; font-weight: 700; color: var(--muted); border-bottom: 3px solid transparent; white-space: nowrap; position: relative; }
+  nav button { flex: none; padding: 13px 12px; font-weight: 700; color: var(--muted); border-bottom: 3px solid transparent; white-space: nowrap; position: relative; }
   nav button.on { color: var(--ink); border-bottom-color: var(--brand); }
   nav .dot { position: absolute; top: 8px; right: 2px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--brand); color: #fff; font-size: 11px; display: grid; place-items: center; padding: 0 5px; }
   main { padding: 18px 0 60px; }
@@ -120,6 +120,36 @@
   .fb:last-child { border-bottom: 0; }
   .gold { color: #f2a516; letter-spacing: 1px; }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 12px; font-weight: 700; z-index: 40; max-width: calc(100% - 32px); text-align: center; }
+  .vchart { display: flex; align-items: flex-end; gap: 4px; height: 150px; padding-top: 10px; }
+  .vchart .c { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+  .vchart .c i { display: block; width: 100%; max-width: 26px; background: linear-gradient(#d9a066, #b8742f); border-radius: 5px 5px 2px 2px; min-height: 2px; }
+  .vchart .c i.zero { background: #eee4d8; }
+  .vchart .c span { font-size: 10px; color: var(--muted); margin-top: 4px; white-space: nowrap; }
+  .donut { width: 150px; height: 150px; border-radius: 50%; flex: none; display: grid; place-items: center; }
+  .donut::after { content: ""; width: 92px; height: 92px; border-radius: 50%; background: var(--card); }
+  .legend { flex: 1; min-width: 160px; }
+  .legend div { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .legend b { margin-left: auto; white-space: nowrap; }
+  .cpill { font-size: 11px; font-weight: 800; padding: 1px 8px; border-radius: 999px; color: #fff; white-space: nowrap; }
+  .dayh { font-size: 12px; font-weight: 800; color: var(--muted); margin: 14px 0 6px; text-transform: uppercase; letter-spacing: .04em; display: flex; justify-content: space-between; }
+  .dayh:first-child { margin-top: 0; }
+  .erow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 6px; width: 100%; text-align: left; }
+  .erow .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+  .erow .amt { font-weight: 800; white-space: nowrap; }
+  .month { display: inline-flex; align-items: center; gap: 4px; }
+  .month b { min-width: 8.5em; text-align: center; }
+  .att { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 6px; flex-wrap: wrap; }
+  .att .av { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #fff; flex: none; }
+  .att .nm { flex: 1; min-width: 130px; }
+  .att .nm small { display: block; color: var(--muted); }
+  .att .seg button { padding: 7px 10px; font-size: 13px; }
+  .att .seg button.on[data-st=present] { background: var(--ok); } .att .seg button.on[data-st=half] { background: #c58a12; }
+  .att .seg button.on[data-st=absent] { background: #a5281b; } .att .seg button.on[data-st=leave] { background: #6b6f78; }
+  .hero { display: flex; align-items: center; gap: 14px; }
+  .hero .big { font-size: 30px; width: 56px; height: 56px; border-radius: 14px; background: #fbefe2; display: grid; place-items: center; flex: none; }
+  .profit { color: var(--ok); } .loss { color: #a5281b; }
+  .dl { display: flex; gap: 6px; flex-wrap: wrap; }
   #printArea { display: none; }
   @media print {
     body > *:not(#printArea) { display: none !important; }
@@ -144,7 +174,8 @@
 <script>
 (function () {
   'use strict';
-  var esc = UI.esc, S = DB.settings(), tab = location.hash.slice(1) || 'live', range = 'today', billFilter = 'today';
+  var esc = UI.esc, S = DB.settings(), tab = location.hash.slice(1) || 'home', range = 'today', billFilter = 'today';
+  var expMonth = monthStart(), repMonth = monthStart(), staffDay = DB.dayKey(), repData = null, repKey = '';
   var app = document.getElementById('app'), layer = document.getElementById('layer');
   document.getElementById('rcss').textContent = UI.receiptCss;
   function money(n) { return UI.money(n, S.currency); }
@@ -169,7 +200,7 @@
     };
   }
 
-  var TABS = [['live', 'Tables'], ['bills', 'Bills'], ['menu', 'Menu'], ['feedback', 'Feedback'], ['reports', 'Reports'], ['qr', 'QR codes'], ['settings', 'Settings']];
+  var TABS = [['home', 'Dashboard'], ['live', 'Tables'], ['bills', 'Bills'], ['menu', 'Menu'], ['expenses', 'Expenses'], ['staff', 'Staff'], ['reports', 'Monthly report'], ['feedback', 'Feedback'], ['qr', 'QR codes'], ['settings', 'Settings']];
   function boot() {
     app.innerHTML = '<div class="login"><p class="muted">Loading…</p></div>';
     DB.init('admin').then(draw, function (e) { login(e.userMessage); });
@@ -177,7 +208,7 @@
   function draw() {
     S = DB.settings(); UI.brand(S); document.title = 'Admin · ' + S.name;
     app.innerHTML = '<header><div class="wrap">' + (S.logo ? '<img class="logo" src="' + esc(S.logo) + '" alt="">' : '') + '<h1>' + esc(S.name) + '</h1>' +
-      '<a href="kitchen.html" target="_blank">Kitchen ↗</a><a href="menu.html?t=1" target="_blank">Customer menu ↗</a><button id="out">Lock</button></div></header>' +
+      '<a href="waiter.html" target="_blank">Waiter ↗</a><a href="kitchen.html" target="_blank">Kitchen ↗</a><a href="menu.html?t=1" target="_blank">Customer menu ↗</a><button id="out">Lock</button></div></header>' +
       '<nav><div class="wrap">' + TABS.map(function (t) { return '<button data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div></nav><main class="wrap" id="main"></main>';
     app.onclick = onClick;
     if (!boot.listening) {
@@ -185,13 +216,13 @@
       DB.onChange(function () {
         if (!document.getElementById('main')) return;
         S = DB.settings();
-        if (!layer.innerHTML && ['live', 'bills', 'feedback'].indexOf(tab) >= 0 && !editing()) show(tab, true);
+        if (!layer.innerHTML && ['home', 'live', 'bills', 'feedback', 'expenses', 'staff'].indexOf(tab) >= 0 && !editing()) show(tab, true);
         badges();
         var a = document.activeElement;
         if (layer.dataset.table && !(a && /INPUT|SELECT/.test(a.tagName) && layer.contains(a))) tableModal(layer.dataset.table);
       });
     }
-    show(TABS.some(function (t) { return t[0] === tab; }) ? tab : 'live');
+    show(TABS.some(function (t) { return t[0] === tab; }) ? tab : 'home');
   }
   function editing() { var a = document.activeElement; return a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && main().contains(a); }
   function badges() {
@@ -206,7 +237,7 @@
     tab = t;
     if (!quiet) { history.replaceState(null, '', '#' + t); window.scrollTo(0, 0); }
     [].forEach.call(document.querySelectorAll('nav button'), function (b) { b.classList.toggle('on', b.dataset.tab === t); });
-    ({ live: rLive, bills: rBills, menu: rMenu, feedback: rFeedback, reports: rReports, qr: rQr, settings: rSettings })[t]();
+    ({ home: rHome, live: rLive, bills: rBills, menu: rMenu, expenses: rExpenses, staff: rStaff, feedback: rFeedback, reports: rReports, qr: rQr, settings: rSettings })[t]();
     badges();
   }
   function sampleNote() {
@@ -264,7 +295,7 @@
     var list = DB.bills(since(billFilter)).reverse();
     var paid = list.filter(function (b) { return b.status === 'paid'; }), unpaid = list.filter(function (b) { return b.status === 'unpaid'; });
     var by = {}; paid.forEach(function (b) { by[b.method] = (by[b.method] || 0) + b.total; });
-    main().innerHTML = sampleNote() + '<div class="bar"><h2>Bills</h2>' + seg('bf', billFilter, [['today', 'Today'], ['7', '7 days'], ['30', '30 days']]) + '</div>' +
+    main().innerHTML = sampleNote() + '<div class="bar"><h2>Bills</h2>' + seg('bf', billFilter, [['today', 'Today'], ['7', '7 days'], ['30', '30 days']]) + '<button class="btn line" id="dlbills">⬇ Excel</button></div>' +
       '<div class="stats"><div class="card stat"><b>' + money(paid.reduce(function (s, b) { return s + b.total; }, 0)) + '</b><span>Collected (' + paid.length + ' bills)</span></div>' +
       '<div class="card stat"><b style="color:var(--warn)">' + money(unpaid.reduce(function (s, b) { return s + b.total; }, 0)) + '</b><span>Unpaid (' + unpaid.length + ')</span></div>' +
       ['UPI', 'Cash', 'Card'].map(function (m) { return '<div class="card stat"><b>' + money(by[m] || 0) + '</b><span>' + m + '</span></div>'; }).join('') + '</div>' +
@@ -353,28 +384,242 @@
       }).join('') : '<p class="muted">No feedback yet. Guests are asked for a rating after their food is served.</p>') + '</div></div>';
   }
 
-  // ---------------- reports ----------------
-  function rReports() {
-    var from = since(range), bills = DB.bills(from).filter(function (b) { return b.status === 'paid'; }), orders = DB.orders(from).filter(function (o) { return o.status !== 'rejected'; });
-    var sales = bills.reduce(function (s, b) { return s + b.total; }, 0), gst = bills.reduce(function (s, b) { return s + b.cgst + b.sgst; }, 0);
+  // ---------------- shared helpers: dates, colours, charts, Excel ----------------
+  var CATS = ['Kitchen', 'Vendor', 'Rent', 'Salary', 'Utilities', 'Repairs', 'Other'];
+  var CCOL = { Kitchen: '#2e9d5b', Vendor: '#c4873f', Rent: '#5b7cfa', Salary: '#8e5bd6', Utilities: '#e0a41b', Repairs: '#d4553f', Other: '#7d838c' };
+  function ccol(c) { return CCOL[c] || '#7d838c'; }
+  function monthStart(d) { d = d ? new Date(d) : new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); return d; }
+  function addMonths(d, n) { d = new Date(d); d.setMonth(d.getMonth() + n); return d; }
+  function monthKeys(d) { var e = addMonths(d, 1); e.setDate(0); return [DB.dayKey(d.getTime()), DB.dayKey(e.getTime())]; }
+  function monthLabel(d) { return d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); }
+  function keyDate(k) { var p = k.split('-'); return new Date(+p[0], p[1] - 1, +p[2]); }
+  function shiftDay(k, n) { var d = keyDate(k); d.setDate(d.getDate() + n); return DB.dayKey(d.getTime()); }
+  function dayLabel(k, long) { return keyDate(k).toLocaleDateString(undefined, long ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' }); }
+  function monthNav(attr, d) {
+    var future = addMonths(d, 1) > new Date();
+    return '<span class="month"><button class="icon" data-' + attr + '="-1" aria-label="Previous month">‹</button><b>' + monthLabel(d) + '</b><button class="icon" data-' + attr + '="1" aria-label="Next month"' + (future ? ' disabled style="opacity:.35"' : '') + '>›</button></span>';
+  }
+  function rmoney(n) { return (n < 0 ? '−' : '') + money(Math.abs(Math.round(n))); }
+  function sum(list, f) { return list.reduce(function (s, x) { return s + (typeof f === 'function' ? f(x) : x[f]); }, 0); }
+  function profitOf(bills, exps) { return sum(bills, 'total') - sum(bills, function (b) { return b.cgst + b.sgst; }) - sum(exps, 'amount'); }
+  function topDishes(bills) {
+    var q = {}, r = {};
+    bills.forEach(function (b) { b.lines.forEach(function (l) { q[l.name] = (q[l.name] || 0) + l.qty; r[l.name] = (r[l.name] || 0) + l.amount; }); });
+    return Object.keys(q).map(function (n) { return { name: n, qty: q[n], amount: r[n] }; }).sort(function (a, b) { return b.qty - a.qty || b.amount - a.amount; });
+  }
+  function byCat(exps) {
+    var t = {}; exps.forEach(function (e) { t[e.category] = (t[e.category] || 0) + e.amount; });
+    return Object.keys(t).map(function (c) { return { cat: c, amount: t[c] }; }).sort(function (a, b) { return b.amount - a.amount; });
+  }
+  function donut(rows) {
+    var tot = sum(rows, 'amount'), at = 0;
+    var bg = tot ? 'conic-gradient(' + rows.map(function (r) { var a = at; at += r.amount / tot * 360; return ccol(r.cat) + ' ' + a + 'deg ' + at + 'deg'; }).join(',') + ')' : '#eee4d8';
+    return '<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:10px"><div class="donut" style="background:' + bg + '"></div><div class="legend">' +
+      (rows.length ? rows.map(function (r) { return '<div><i style="background:' + ccol(r.cat) + '"></i>' + esc(r.cat) + ' <span class="muted">' + Math.round(r.amount / tot * 100) + '%</span><b>' + money(r.amount) + '</b></div>'; }).join('') : '<div class="muted">No expenses yet</div>') + '</div></div>';
+  }
+  function vchart(cols) {
+    var max = Math.max.apply(null, cols.map(function (c) { return c.v; }).concat([1]));
+    return '<div class="vchart">' + cols.map(function (c) {
+      return '<div class="c" title="' + esc(c.label) + ': ' + money(c.v) + '"><i class="' + (c.v ? '' : 'zero') + '" style="height:' + Math.max(2, c.v / max * 100) + '%"></i><span>' + esc(c.short) + '</span></div>';
+    }).join('') + '</div>';
+  }
+  function hbars(rows, color) {
+    var max = Math.max.apply(null, rows.map(function (r) { return r.v; }).concat([1]));
+    return rows.map(function (r) { return '<div class="hbar"><span class="k" title="' + esc(r.k) + '">' + esc(r.k) + '</span><span class="track"><i style="width:' + r.v / max * 100 + '%' + (color ? ';background:' + color : '') + '"></i></span><span class="v">' + r.t + '</span></div>'; }).join('');
+  }
+  // Excel opens .csv files directly; the BOM keeps ₹ and Hindi text readable.
+  function saveCsv(name, rows) {
+    var cell = function (v) {
+      if (v == null) return '';
+      if (typeof v === 'number') return String(Math.round(v * 100) / 100);
+      v = String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
+      return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+    };
+    var blob = new Blob(['﻿' + rows.map(function (r) { return r.map(cell).join(','); }).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    UI.toast('Downloaded ' + name + '.csv (opens in Excel)');
+  }
+  function dlBills(bills, name) {
+    saveCsv(name, [['Bill no.', 'Date', 'Time', 'Table', 'Customer', 'Items', 'Sub total', 'Discount', 'Taxable', 'GST %', 'CGST', 'SGST', 'Round off', 'Total', 'Status', 'Paid by']].concat(
+      bills.map(function (b) { var d = new Date(b.created_at); return [b.number, DB.dayKey(d.getTime()), d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), b.table, b.customer,
+        b.lines.map(function (l) { return l.qty + ' x ' + l.name; }).join('; '), b.subtotal, b.discount, b.taxable, b.gst_rate, b.cgst, b.sgst, b.round_off, b.total, b.status, b.method]; })));
+  }
+
+  // ---------------- dashboard ----------------
+  function rHome() {
+    var from = since(range), now = DB.now(), fk = DB.dayKey(from), tk = DB.dayKey(now);
+    var bills = DB.bills(from).filter(function (b) { return Date.parse(b.created_at) >= from; });
+    var paid = bills.filter(function (b) { return b.status === 'paid'; }), unpaid = DB.bills(DB.dayStart() - 864e5).filter(function (b) { return b.status === 'unpaid'; });
+    var exps = DB.expenses(fk, tk), sales = sum(paid, 'total'), spent = sum(exps, 'amount'), profit = profitOf(paid, exps);
+    var orders = DB.orders(from).filter(function (o) { return o.status !== 'rejected'; });
     var done = orders.filter(function (o) { return o.accepted_at && o.ready_at; });
-    var avgPrep = done.length ? Math.round(done.reduce(function (s, o) { return s + Date.parse(o.ready_at) - Date.parse(o.created_at); }, 0) / done.length / 6e4) : null;
-    var count = {}, rev = {};
-    orders.forEach(function (o) { o.items.forEach(function (l) { count[l.name] = (count[l.name] || 0) + l.qty; rev[l.name] = (rev[l.name] || 0) + l.qty * l.price; }); });
-    var top = Object.keys(count).sort(function (a, b) { return rev[b] - rev[a]; }).slice(0, 10), topMax = top.length ? rev[top[0]] : 1;
-    var hours = {}; bills.forEach(function (b) { var h = new Date(b.created_at).getHours(); hours[h] = (hours[h] || 0) + b.total; });
-    var hk = Object.keys(hours).map(Number).sort(function (a, b) { return a - b; }), hMax = Math.max.apply(null, hk.map(function (h) { return hours[h]; }).concat([1]));
-    var hl = function (h) { var d = new Date(); d.setHours(h, 0); return d.toLocaleTimeString([], { hour: 'numeric' }); };
-    main().innerHTML = sampleNote() + '<div class="bar"><h2>Sales report</h2>' + seg('rg', range, [['today', 'Today'], ['7', '7 days'], ['30', '30 days']]) + '</div>' +
-      '<div class="stats"><div class="card stat"><b>' + money(sales) + '</b><span>Sales collected</span></div><div class="card stat"><b>' + bills.length + '</b><span>Paid bills</span></div>' +
-      '<div class="card stat"><b>' + money(bills.length ? sales / bills.length : 0) + '</b><span>Average bill</span></div><div class="card stat"><b>' + money(gst) + '</b><span>GST collected</span></div>' +
-      '<div class="card stat"><b>' + (avgPrep == null ? '–' : avgPrep + ' min') + '</b><span>Avg. order → food ready</span></div></div>' +
-      '<div class="grid2" style="align-items:start"><div class="card"><b>Best-selling dishes</b> <span class="muted" style="font-size:13px">by sales</span>' + (top.length ? top.map(function (n) {
-        return '<div class="hbar"><span class="k" title="' + esc(n) + '">' + esc(n) + '</span><span class="track"><i style="width:' + rev[n] / topMax * 100 + '%"></i></span><span class="v">' + money(rev[n]) + '</span></div>';
-      }).join('') : '<p class="muted">No orders in this period.</p>') + '</div>' +
-      '<div class="card"><b>Sales by hour</b>' + (hk.length ? hk.map(function (h) {
-        return '<div class="hbar" style="grid-template-columns:4.5em minmax(0,1fr) 5.5em"><span class="k">' + hl(h) + '</span><span class="track"><i style="width:' + hours[h] / hMax * 100 + '%;background:var(--ok)"></i></span><span class="v">' + money(hours[h]) + '</span></div>';
-      }).join('') : '<p class="muted">No paid bills in this period.</p>') + '</div></div>';
+    var avgPrep = done.length ? Math.round(sum(done, function (o) { return Date.parse(o.ready_at) - Date.parse(o.created_at); }) / done.length / 6e4) : null;
+    var cols = [];
+    if (range === 'today') {
+      var hrs = {}; paid.forEach(function (b) { var h = new Date(b.created_at).getHours(); hrs[h] = (hrs[h] || 0) + b.total; });
+      var hk = Object.keys(hrs).map(Number), h0 = Math.min.apply(null, hk.concat([11])), h1 = Math.max.apply(null, hk.concat([new Date(now).getHours(), 15]));
+      for (var h = h0; h <= h1; h++) { var dd = new Date(); dd.setHours(h, 0); var lb = dd.toLocaleTimeString([], { hour: 'numeric' }); cols.push({ v: hrs[h] || 0, label: lb, short: lb.replace(/\s/g, '').toLowerCase().replace(/m$/, '') }); }
+    } else {
+      var dys = {}; paid.forEach(function (b) { var k = DB.dayKey(Date.parse(b.created_at)); dys[k] = (dys[k] || 0) + b.total; });
+      for (var k = fk; k <= tk; k = shiftDay(k, 1)) cols.push({ v: dys[k] || 0, label: dayLabel(k), short: String(keyDate(k).getDate()) });
+    }
+    var by = {}; paid.forEach(function (b) { by[b.method] = (by[b.method] || 0) + b.total; });
+    var staff = DB.staff(), att = DB.attendance(DB.dayKey()), present = att.filter(function (a) { return a.status === 'present' || a.status === 'half'; }).length;
+    var top = topDishes(paid).slice(0, 5), when = range === 'today' ? 'Today' : 'Last ' + range + ' days';
+    main().innerHTML = sampleNote() + '<div class="bar"><h2>' + (range === 'today' ? 'Today · ' + dayLabel(tk, true) : when) + '</h2>' +
+      seg('rg', range, [['today', 'Today'], ['7', '7 days'], ['30', '30 days']]) + '<button class="btn brand" id="addexp">+ Expense</button></div>' +
+      '<div class="stats"><div class="card stat"><b>' + money(sales) + '</b><span>Sales (' + paid.length + ' paid bills)</span></div>' +
+      '<div class="card stat"><b class="loss">' + money(spent) + '</b><span>Expenses</span></div>' +
+      '<div class="card stat"><b class="' + (profit >= 0 ? 'profit' : 'loss') + '">' + rmoney(profit) + '</b><span>Profit (sales − GST − expenses)</span></div>' +
+      '<div class="card stat"><b>' + money(sum(unpaid, 'total')) + '</b><span>Unpaid now (' + unpaid.length + ' bills)</span></div></div>' +
+      '<div class="grid2" style="align-items:start">' +
+      '<div class="card"><b>Sales ' + (range === 'today' ? 'by hour' : 'by day') + '</b>' + vchart(cols) + '</div>' +
+      '<div class="card"><b>Top dishes</b> <span class="muted" style="font-size:13px">plates sold</span>' + (top.length ? hbars(top.map(function (t) { return { k: t.name, v: t.qty, t: t.qty }; })) : '<p class="muted">No paid bills yet.</p>') + '</div>' +
+      '<div class="card"><b>Money collected</b>' + hbars(['Cash', 'UPI', 'Card'].map(function (m) { return { k: m, v: by[m] || 0, t: money(by[m] || 0) }; }), 'var(--ok)') +
+        '<div class="hbar"><span class="k"><b>Total</b></span><span></span><span class="v">' + money(sales) + '</span></div></div>' +
+      '<div class="card"><b>Today in the restaurant</b>' +
+        '<div class="hbar" style="grid-template-columns:minmax(0,1fr) auto"><span class="k">Staff present</span><span class="v">' + present + ' / ' + staff.length + ' <button class="btn sm line" data-go="staff">Attendance</button></span></div>' +
+        '<div class="hbar" style="grid-template-columns:minmax(0,1fr) auto"><span class="k">Orders</span><span class="v">' + orders.length + '</span></div>' +
+        '<div class="hbar" style="grid-template-columns:minmax(0,1fr) auto"><span class="k">Avg. order → food ready</span><span class="v">' + (avgPrep == null ? '–' : avgPrep + ' min') + '</span></div>' +
+        '<div class="hbar" style="grid-template-columns:minmax(0,1fr) auto"><span class="k">Average bill</span><span class="v">' + rmoney(paid.length ? sales / paid.length : 0) + '</span></div>' +
+        '<div class="hbar" style="grid-template-columns:minmax(0,1fr) auto"><span class="k">GST collected</span><span class="v">' + rmoney(sum(paid, function (b) { return b.cgst + b.sgst; })) + '</span></div></div>' +
+      '</div>';
+  }
+
+  // ---------------- expenses ----------------
+  function rExpenses() {
+    var mk = monthKeys(expMonth), list = DB.expenses(mk[0], mk[1]), tot = sum(list, 'amount'), days = {};
+    list.forEach(function (e) { (days[e.day] = days[e.day] || []).push(e); });
+    var dk = Object.keys(days).sort().reverse();
+    main().innerHTML = sampleNote() + '<div class="bar"><h2>Expenses</h2>' + monthNav('em', expMonth) + '<button class="btn brand" id="addexp">+ Entry</button></div>' +
+      '<div class="grid2" style="align-items:start"><div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>Where the money went</b><b>' + money(tot) + '</b></div>' + donut(byCat(list)) + '</div>' +
+      '<div>' + (dk.length ? dk.map(function (k) {
+        return '<div class="dayh"><span>' + dayLabel(k) + '</span><span>' + money(sum(days[k], 'amount')) + '</span></div>' + days[k].map(function (e) {
+          return '<button class="erow" data-exp="' + e.id + '"><span class="cpill" style="background:' + ccol(e.category) + '">' + esc(e.category) + '</span><span class="nm">' + esc(e.title) + '</span><span class="amt">' + money(e.amount) + '</span></button>';
+        }).join('');
+      }).join('') : '<div class="card muted">No expenses in ' + monthLabel(expMonth) + '. Tap <b>+ Entry</b> to add rent, vendor bills, gas, sabzi…</div>') + '</div></div>';
+  }
+  function editExpense(e) {
+    e = e || { title: '', amount: '', category: 'Kitchen', day: DB.dayKey() };
+    delete layer.dataset.table;
+    var cats = CATS.indexOf(e.category) < 0 ? CATS.concat([e.category]) : CATS;
+    modal('<form id="exf"><div class="bar"><h2>' + (e.id ? 'Edit expense' : 'New expense') + '</h2><button type="button" class="icon" data-close="1" aria-label="Close">×</button></div>' +
+      '<label class="l" for="x-title">What for?</label><input class="field" id="x-title" required maxlength="80" placeholder="e.g. Sabzi mandi, Sharma Dairy bill, Gas cylinder" value="' + esc(e.title) + '">' +
+      '<div class="grid3"><div><label class="l" for="x-amt">Amount (' + esc(S.currency) + ')</label><input class="field" id="x-amt" type="number" min="0" step="0.01" required value="' + esc(e.amount) + '"></div>' +
+      '<div><label class="l" for="x-cat">Category</label><select class="field" id="x-cat">' + cats.map(function (c) { return '<option' + (c === e.category ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></div>' +
+      '<div><label class="l" for="x-day">Date</label><input class="field" id="x-day" type="date" required max="' + DB.dayKey() + '" value="' + esc(e.day) + '"></div></div>' +
+      '<div class="err" id="xerr"></div><div style="display:flex;gap:10px">' + (e.id ? '<button type="button" class="btn line danger" id="x-del">Delete</button>' : '') + '<span style="flex:1"></span><button type="submit" class="btn brand">Save</button></div></form>');
+    var del = document.getElementById('x-del');
+    if (del) del.onclick = function () {
+      if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'Tap again to delete'; return; }
+      DB.deleteExpense(e.id).then(function () { closeModal(); show(tab, true); UI.toast('Expense deleted'); }, function (er) { document.getElementById('xerr').textContent = er.userMessage || 'Could not delete.'; });
+    };
+    document.getElementById('exf').onsubmit = function (ev) {
+      ev.preventDefault();
+      var btn = document.querySelector('#exf [type=submit]'); btn.disabled = true;
+      DB.saveExpense({ id: e.id, title: document.getElementById('x-title').value, amount: document.getElementById('x-amt').value, category: document.getElementById('x-cat').value, day: document.getElementById('x-day').value })
+        .then(function (saved) { closeModal(); if (tab === 'expenses') expMonth = monthStart(keyDate(saved.day)); show(tab, true); UI.toast('Expense saved'); },
+          function (er) { btn.disabled = false; document.getElementById('xerr').textContent = er.userMessage || er.message; });
+    };
+    document.getElementById(e.id ? 'x-amt' : 'x-title').focus();
+  }
+
+  // ---------------- staff & attendance ----------------
+  var AV = ['#2e9d5b', '#5b7cfa', '#c4873f', '#8e5bd6', '#d4553f', '#1f8a9e'];
+  function rStaff() {
+    var all = DB.staff(true), staff = all.filter(function (x) { return x.active; }), att = {}, today = DB.dayKey();
+    DB.attendance(staffDay).forEach(function (a) { att[a.staff_id] = a.status; });
+    var mk = monthKeys(monthStart(keyDate(staffDay))), month = DB.attendance(mk[0], mk[1]), cnt = {};
+    month.forEach(function (a) { var c = cnt[a.staff_id] = cnt[a.staff_id] || { present: 0, half: 0, absent: 0, leave: 0 }; c[a.status]++; });
+    var present = staff.filter(function (x) { return att[x.id] === 'present' || att[x.id] === 'half'; }).length;
+    var ST = [['present', 'Present'], ['half', 'Half day'], ['absent', 'Absent'], ['leave', 'Leave']];
+    main().innerHTML = sampleNote() + '<div class="bar"><h2>Staff attendance</h2><span class="month"><button class="icon" data-sd="-1" aria-label="Previous day">‹</button><b>' + (staffDay === today ? 'Today' : dayLabel(staffDay)) + '</b>' +
+      '<button class="icon" data-sd="1" aria-label="Next day"' + (staffDay >= today ? ' disabled style="opacity:.35"' : '') + '>›</button></span>' + (staffDay !== today ? '<button class="btn sm line" id="sdtoday">Today</button>' : '') +
+      '<button class="btn brand" id="addstaff">+ Add staff</button></div>' +
+      '<p class="muted" style="margin-top:-6px"><b style="color:var(--ink)">' + present + ' / ' + staff.length + ' present</b> · tap a button to mark, tap it again to clear</p>' +
+      (staff.length ? staff.map(function (x, i) {
+        return '<div class="att"><div class="av" style="background:' + AV[i % AV.length] + '">' + esc(x.name.charAt(0).toUpperCase()) + '</div><div class="nm"><b>' + esc(x.name) + '</b><small>' + esc([x.role, x.shift].filter(Boolean).join(' · ') || ' ') + '</small></div>' +
+          '<div class="seg">' + ST.map(function (s) { return '<button data-att="' + x.id + '" data-st="' + s[0] + '" class="' + (att[x.id] === s[0] ? 'on' : '') + '">' + s[1] + '</button>'; }).join('') + '</div>' +
+          '<button class="icon" data-editstaff="' + x.id + '" aria-label="Edit ' + esc(x.name) + '">✏️</button></div>';
+      }).join('') : '<div class="card muted">No staff yet. Tap <b>+ Add staff</b> to add your chef, cashier, waiters…</div>') +
+      (staff.length ? '<div class="card scroll" style="margin-top:16px"><b>' + monthLabel(monthStart(keyDate(staffDay))) + '</b><table class="t" style="margin-top:6px"><thead><tr><th>Name</th><th class="r">Present</th><th class="r">Half day</th><th class="r">Absent</th><th class="r">Leave</th><th class="r">Days worked</th></tr></thead><tbody>' +
+        staff.map(function (x) { var c = cnt[x.id] || { present: 0, half: 0, absent: 0, leave: 0 }; return '<tr><td>' + esc(x.name) + '</td><td class="r">' + c.present + '</td><td class="r">' + c.half + '</td><td class="r">' + c.absent + '</td><td class="r">' + c.leave + '</td><td class="r"><b>' + (c.present + c.half / 2) + '</b></td></tr>'; }).join('') + '</tbody></table></div>' : '') +
+      (all.length > staff.length ? '<details style="margin-top:14px"><summary class="muted">Former staff (' + (all.length - staff.length) + ')</summary>' + all.filter(function (x) { return !x.active; }).map(function (x) {
+        return '<div class="att"><div class="nm"><b>' + esc(x.name) + '</b><small>' + esc(x.role) + '</small></div><button class="btn sm line" data-editstaff="' + x.id + '">Edit</button></div>'; }).join('') + '</details>' : '');
+  }
+  function editStaff(x) {
+    x = x || { name: '', role: '', shift: '', phone: '', active: true };
+    delete layer.dataset.table;
+    modal('<form id="stf"><div class="bar"><h2>' + (x.id ? 'Edit staff' : 'New staff') + '</h2><button type="button" class="icon" data-close="1" aria-label="Close">×</button></div>' +
+      '<label class="l" for="w-name">Name</label><input class="field" id="w-name" required maxlength="60" value="' + esc(x.name) + '">' +
+      '<div class="grid3"><div><label class="l" for="w-role">Work</label><input class="field" id="w-role" list="roles" maxlength="30" placeholder="Chef" value="' + esc(x.role) + '"><datalist id="roles">' +
+      ['Chef', 'Cook', 'Cashier', 'Waiter', 'Manager', 'Helper', 'Cleaner', 'Delivery'].map(function (r) { return '<option value="' + r + '">'; }).join('') + '</datalist></div>' +
+      '<div><label class="l" for="w-shift">Shift</label><input class="field" id="w-shift" maxlength="30" placeholder="9 AM – 6 PM" value="' + esc(x.shift) + '"></div>' +
+      '<div><label class="l" for="w-phone">Phone</label><input class="field" id="w-phone" type="tel" maxlength="20" value="' + esc(x.phone) + '"></div></div>' +
+      (x.id ? '<label class="check"><input type="checkbox" id="w-act"' + (x.active ? ' checked' : '') + '>Still working here (untick when someone leaves; their old attendance is kept)</label>' : '') +
+      '<div class="err" id="werr"></div><div style="display:flex;justify-content:flex-end"><button type="submit" class="btn brand">Save</button></div></form>');
+    document.getElementById('stf').onsubmit = function (ev) {
+      ev.preventDefault();
+      var v = function (id) { return document.getElementById(id).value; }, act = document.getElementById('w-act');
+      DB.saveStaff({ id: x.id, name: v('w-name'), role: v('w-role'), shift: v('w-shift'), phone: v('w-phone'), active: act ? act.checked : true })
+        .then(function () { closeModal(); rStaff(); UI.toast('Saved'); }, function (er) { document.getElementById('werr').textContent = er.userMessage || er.message; });
+    };
+    document.getElementById('w-name').focus();
+  }
+
+  // ---------------- monthly report ----------------
+  function rReports() {
+    var mk = monthKeys(repMonth), key = mk.join('|');
+    main().innerHTML = '<div class="bar"><h2>Monthly report</h2>' + monthNav('rm', repMonth) + '</div>' + (repKey === key && repData ? '' : '<p class="muted">Loading…</p>') + '<div id="rep"></div>';
+    var go = function (data) { repData = data; repKey = key; if (tab === 'reports' && monthKeys(repMonth).join('|') === key) drawReport(); };
+    if (repKey === key && repData) drawReport();
+    DB.range(mk[0], mk[1]).then(go, function (er) { var el = document.getElementById('rep'); if (el) el.innerHTML = '<p class="err">' + esc(er.userMessage || 'Could not load the report.') + '</p>'; });
+  }
+  function drawReport() {
+    var d = repData, mk = monthKeys(repMonth), paid = d.bills.filter(function (b) { return b.status === 'paid'; }), exps = d.expenses;
+    var sales = sum(paid, 'total'), gst = sum(paid, function (b) { return b.cgst + b.sgst; }), spent = sum(exps, 'amount'), profit = sales - gst - spent;
+    var top = topDishes(paid), cats = byCat(exps), by = {};
+    paid.forEach(function (b) { by[b.method] = (by[b.method] || 0) + b.total; });
+    var daily = [], last = mk[1] < DB.dayKey() ? mk[1] : DB.dayKey();
+    for (var k = mk[0]; k <= last; k = shiftDay(k, 1)) {
+      var db = paid.filter(function (b) { return DB.dayKey(Date.parse(b.created_at)) === k; }), de = exps.filter(function (e) { return e.day === k; });
+      daily.push({ k: k, n: db.length, sales: sum(db, 'total'), exp: sum(de, 'amount'), profit: profitOf(db, de) });
+    }
+    var el = document.getElementById('rep'); if (!el) return;
+    var p = main().querySelector('p.muted'); if (p && p.textContent === 'Loading…') p.remove();
+    var best = top[0];
+    el.innerHTML = '<div class="stats"><div class="card stat"><b>' + money(sales) + '</b><span>Sales (' + paid.length + ' bills)</span></div>' +
+      '<div class="card stat"><b class="loss">' + money(spent) + '</b><span>Expenses</span></div>' +
+      '<div class="card stat"><b>' + rmoney(gst) + '</b><span>GST to pay</span></div>' +
+      '<div class="card stat"><b class="' + (profit >= 0 ? 'profit' : 'loss') + '">' + rmoney(profit) + '</b><span>Profit (sales − GST − expenses)</span></div></div>' +
+      '<div class="grid2" style="align-items:start">' +
+      '<div class="card"><div class="hero"><div class="big">🏆</div><div><span class="muted" style="font-size:13px;font-weight:700">BEST SELLER</span><div style="font-size:20px;font-weight:800">' + (best ? esc(best.name) : '–') + '</div>' + (best ? '<span class="muted">' + best.qty + ' sold · ' + money(best.amount) + '</span>' : '') + '</div></div>' +
+        '<div style="margin-top:12px">' + (top.length ? hbars(top.slice(0, 10).map(function (t) { return { k: t.name, v: t.qty, t: t.qty + ' sold' }; })) : '<p class="muted">No paid bills this month.</p>') + '</div></div>' +
+      '<div class="card"><b>Where the money went</b>' + (cats.length ? cats.map(function (c) {
+        return '<div class="hbar" style="grid-template-columns:6.5em minmax(0,1fr) auto"><span class="k">' + esc(c.cat) + '</span><span class="track"><i style="width:' + c.amount / spent * 100 + '%;background:' + ccol(c.cat) + '"></i></span><span class="v">' + Math.round(c.amount / spent * 100) + '% · ' + money(c.amount) + '</span></div>';
+      }).join('') : '<p class="muted">No expenses this month.</p>') +
+        '<div style="margin-top:14px"><b>Payments</b>' + ['Cash', 'UPI', 'Card'].map(function (m) { return '<div class="hbar" style="grid-template-columns:minmax(0,1fr) auto"><span class="k">' + m + '</span><span class="v">' + money(by[m] || 0) + '</span></div>'; }).join('') + '</div></div></div>' +
+      '<div class="card scroll" style="margin-top:14px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>Day by day</b>' +
+        '<div class="dl"><button class="btn sm line" data-dl="daily">⬇ Daily summary</button><button class="btn sm line" data-dl="bills">⬇ All bills</button><button class="btn sm line" data-dl="exp">⬇ Expenses</button><button class="btn sm line" data-dl="dish">⬇ Dish sales</button><button class="btn sm line" data-dl="att">⬇ Attendance</button></div></div>' +
+        '<table class="t" style="margin-top:8px"><thead><tr><th>Date</th><th class="r">Bills</th><th class="r">Sales</th><th class="r">Expenses</th><th class="r">Profit</th></tr></thead><tbody>' +
+        daily.slice().reverse().map(function (r) { return '<tr><td>' + dayLabel(r.k) + '</td><td class="r">' + r.n + '</td><td class="r">' + money(r.sales) + '</td><td class="r">' + money(r.exp) + '</td><td class="r ' + (r.profit >= 0 ? 'profit' : 'loss') + '">' + rmoney(r.profit) + '</td></tr>'; }).join('') +
+        '<tr><td><b>Total</b></td><td class="r"><b>' + paid.length + '</b></td><td class="r"><b>' + money(sales) + '</b></td><td class="r"><b>' + money(spent) + '</b></td><td class="r"><b>' + rmoney(profit) + '</b></td></tr></tbody></table>' +
+        '<p class="muted" style="font-size:12px;margin:8px 0 0">Files download as .csv and open in Excel or Google Sheets. Profit here = sales − GST − expenses.</p></div>';
+    drawReport.daily = daily; drawReport.top = top;
+  }
+  function download(kind) {
+    var d = repData, m = monthKeys(repMonth)[0].slice(0, 7);
+    if (!d) return;
+    if (kind === 'bills') return dlBills(d.bills, 'bills-' + m);
+    if (kind === 'daily') return saveCsv('daily-summary-' + m, [['Date', 'Paid bills', 'Sales', 'Expenses', 'Profit (sales - GST - expenses)']].concat(drawReport.daily.map(function (r) { return [r.k, r.n, r.sales, r.exp, r.profit]; })));
+    if (kind === 'exp') return saveCsv('expenses-' + m, [['Date', 'What for', 'Category', 'Amount']].concat(d.expenses.map(function (e) { return [e.day, e.title, e.category, e.amount]; })));
+    if (kind === 'dish') return saveCsv('dish-sales-' + m, [['Dish', 'Quantity sold', 'Sales']].concat(drawReport.top.map(function (t) { return [t.name, t.qty, t.amount]; })));
+    if (kind === 'att') {
+      var names = {}; d.staff.forEach(function (x) { names[x.id] = x; });
+      return saveCsv('attendance-' + m, [['Date', 'Name', 'Work', 'Status']].concat(d.attendance.slice().sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; })
+        .map(function (a) { var x = names[a.staff_id] || {}; return [a.day, x.name || '', x.role || '', a.status]; })));
+    }
   }
 
   // ---------------- QR codes ----------------
@@ -444,7 +689,23 @@
     if (d.tab) return show(d.tab);
     if (b.id === 'out') { DB.logout('admin'); return location.reload(); }
     if (d.seg === 'bf') { billFilter = d.v; return rBills(); }
-    if (d.seg === 'rg') { range = d.v; return rReports(); }
+    if (d.seg === 'rg') { range = d.v; return rHome(); }
+    if (d.em) { expMonth = addMonths(expMonth, +d.em); return rExpenses(); }
+    if (d.rm) { repMonth = addMonths(repMonth, +d.rm); return rReports(); }
+    if (d.sd) { staffDay = shiftDay(staffDay, +d.sd); return rStaff(); }
+    if (b.id === 'sdtoday') { staffDay = DB.dayKey(); return rStaff(); }
+    if (b.id === 'addexp') return editExpense();
+    if (d.exp) return editExpense(DB.expenses('0000', '9999').find(function (x) { return x.id === d.exp; }));
+    if (b.id === 'addstaff') return editStaff();
+    if (d.editstaff) return editStaff(DB.staff(true).find(function (x) { return x.id === d.editstaff; }));
+    if (d.att) {
+      var cur = DB.attendance(staffDay).find(function (x) { return x.staff_id === d.att; });
+      b.disabled = true;
+      return DB.markAttendance(d.att, staffDay, cur && cur.status === d.st ? '' : d.st).then(rStaff, fail);
+    }
+    if (b.id === 'dlbills') return dlBills(DB.bills(since(billFilter)), 'bills-' + billFilter);
+    if (d.dl) return download(d.dl);
+    if (d.go) return show(d.go);
     if (d.table) return tableModal(d.table);
     if (d.call) { b.disabled = true; return DB.doneCall(d.call).catch(fail); }
     if (d.openbill) return billModal(d.openbill);
@@ -457,7 +718,7 @@
     if (d.up || d.down) { b.disabled = true; return DB.moveItem(d.up || d.down, d.up ? -1 : 1).then(rMenu, fail); }
     if (b.id === 'printqr') return printHtml('<div class="qrs">' + qrCards() + '</div>');
     if (b.id === 'savetables') return DB.saveSettings({ tables: document.getElementById('ntables').value }).then(function (s2) { S = s2; rQr(); UI.toast('Tables updated'); }, fail);
-    if (b.id === 'clearSample') return DB.clearSample().then(function () { show(tab); UI.toast('Sample data removed'); });
+    if (b.id === 'clearSample') return DB.clearSample().then(function () { repKey = ''; show(tab); UI.toast('Sample data removed'); });
     if (b.id === 'reset') {
       if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Tap again: this erases your menu, bills and settings'; return; }
       DB.reset().then(function () { DB.logout('admin'); location.hash = ''; location.reload(); });

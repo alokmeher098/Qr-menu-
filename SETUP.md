@@ -83,6 +83,7 @@ Use three devices: your phone (guest), the chef's phone, and the owner's phone o
 
 - [ ] Scan a table QR with your phone, so the menu opens with the right name and photos
 - [ ] Place an order, which beeps on the kitchen page (`/kitchen.html`, kitchen PIN)
+- [ ] Waiter page (`/waiter.html`, kitchen PIN): pick a table, add a dish, **Send to kitchen**
 - [ ] Kitchen: choose minutes and tap **Accept**, so the countdown starts on your phone
 - [ ] Kitchen: **Food ready** → **Served**, which shows on your phone
 - [ ] Your phone: **Call waiter → Ask for the bill**
@@ -102,6 +103,8 @@ Use three devices: your phone (guest), the chef's phone, and the owner's phone o
 
 - **Chef:** New order beeps → tap minutes → **Accept**. When cooked → **Food ready**. Use **+5 min** if it takes longer. **Reject** only if a dish has run out (the guest is told to ask a waiter).
 - **Waiters:** **Ready** tab → serve → **Served to table**. Purple boxes at the top are waiter / water / bill requests, so tap **Done** after helping.
+- **Waiters:** open `/waiter.html` on their phone (kitchen PIN), add it to the home screen. Tap the table number → add dishes → **Review** → **Send to kitchen**. A beep means food is ready: **Ready** tab → **Served to table**.
+- **Owner / manager:** **Dashboard** shows today's sales, expenses and profit. Add every payment in **Expenses** (+ Entry). Mark staff in **Staff** each morning. At month end open **Monthly report** and download the Excel files for the accountant.
 - **Owner:** **Tables** shows every table; tap a table → **Generate bill** → mark **Paid by UPI / Cash / Card**. Switch a dish off in **Menu** when it runs out. See **Reports** and **Feedback** at the end of the day.
 
 ## Step 8: Hand over

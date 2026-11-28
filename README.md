@@ -2,16 +2,17 @@
 
 QR code menu and ordering for restaurants and cafes.
 
-Guests scan the QR code on their table, choose food and order from their phone, then watch a live cooking timer. The chef confirms each order on any phone and sets the preparation time. The owner manages the menu, prices, photos, GST bills with UPI payment, reports and customer feedback.
+Guests scan the QR code on their table, choose food and order from their phone, then watch a live cooking timer. The chef confirms each order on any phone and sets the preparation time. Waiters can take orders on their phone too. The owner sees a dashboard (sales, expenses, profit), and manages the menu, prices, photos, GST bills with UPI payment, expenses, staff attendance, monthly reports with Excel download, and customer feedback.
 
 ## Screens
 
 | Page | Who uses it | What it does |
 |---|---|---|
-| `index.html` | You, in a sales demo | Guest phone, chef phone and owner admin side by side |
+| `index.html` | You, in a sales demo | Guest phone, waiter phone, chef phone and owner admin side by side |
 | `menu.html?t=5` | Guests (opened from the table QR) | Menu, cart, live order timer, call waiter, bill with UPI pay button, feedback |
 | `kitchen.html` | Chef (any phone or tablet) | New orders with sound, accept with cooking time, ready, served |
-| `admin.html` | Owner / manager | Tables, GST bills, menu and photos, feedback, reports, QR codes, settings |
+| `waiter.html` | Waiters (own phone, kitchen PIN) | Pick a table, add dishes, send to kitchen; food-ready alerts, mark served, table calls |
+| `admin.html` | Owner / manager | Dashboard (sales, expenses, profit), tables, GST bills, menu and photos, expenses, staff attendance, monthly report with Excel download, feedback, QR codes, settings |
 
 Demo PINs: kitchen `1111`, admin `1234` (change them in Admin, Settings).
 
