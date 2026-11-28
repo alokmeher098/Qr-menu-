@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>QR Menu Demo</title>
+<style>
+/* VOICE everyday: a sales demo shown to a restaurant manager
+   IDEA the dining table, the kitchen pass and the cash counter side by side
+   PICTURE the live product itself: guest phone, chef phone, owner admin
+   COLOUR warm paper ground, chilli red, kitchen charcoal
+   TYPE system sans, heavy titles
+   LAYOUT laptop: two phones + admin in one row; phone: stacked, guest first */
+:root{color-scheme:light dark;--bg:light-dark(#fbf7f2,#14110e);--ink:light-dark(#1f1a17,#f6efe6);--muted:light-dark(#6f655d,#b1a597);--line:light-dark(#e6ddd2,#3a332b);--brand:#b3261e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:22px 40px;padding-left:max(3vw,16px,env(safe-area-inset-left,0px));padding-right:max(3vw,16px,env(safe-area-inset-right,0px));max-width:1700px;margin:0 auto}
+.top{display:flex;gap:16px 28px;align-items:end;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:clamp(30px,3.6vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0}
+h1 span{color:var(--brand)}
+.lead{color:var(--muted);margin:6px 0 0;max-width:62ch}
+.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 18px;margin:0;padding:0;list-style:none;font-size:14px;flex:1;min-width:300px}
+.steps li{display:flex;gap:8px;align-items:baseline}
+.steps b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;font-size:12px;flex:none}
+.stage{display:grid;grid-template-columns:360px 360px minmax(0,1fr);gap:18px;align-items:start}
+.pane h2{font-size:15px;margin:0 0 8px;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.pane h2 a{font-size:13px;font-weight:600;color:var(--brand);white-space:nowrap}
+.phone{width:100%;max-width:360px;height:740px;border:9px solid #1b1714;border-radius:38px;overflow:hidden;background:#fbf7f2;box-shadow:0 0 0 1px var(--line)}
+.phone.dark{background:#16130f}
+.screen{height:740px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#f6f2ec}
+iframe{width:100%;height:100%;border:0;display:block}
+.note{font-size:13px;color:var(--muted);margin-top:16px}
+@media(max-width:1260px){.stage{grid-template-columns:repeat(2,minmax(0,360px));justify-content:center}.stage .wide{grid-column:1/-1}.screen{height:700px}}
+@media(max-width:780px){.stage{grid-template-columns:minmax(0,1fr)}.phone{margin:0 auto;height:700px}.steps{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="band">
+  <div class="top">
+    <div><h1>QR <span>Menu</span> · live demo</h1>
+      <p class="lead">Guests scan the QR on the table, order from their phone and watch a live cooking timer. The chef confirms on any phone. The owner manages the menu, bills and feedback.</p></div>
+    <ol class="steps">
+      <li><b>1</b><span>Chef phone: enter PIN <strong>1111</strong></span></li>
+      <li><b>2</b><span>Guest phone: add dishes, tap Place order</span></li>
+      <li><b>3</b><span>Chef: choose minutes, tap Accept. The guest's timer starts</span></li>
+      <li><b>4</b><span>Chef: Food ready, then Served. Guest is notified</span></li>
+      <li><b>5</b><span>Admin (PIN <strong>1234</strong>): Tables, Table 5, Generate bill</span></li>
+      <li><b>6</b><span>Guest sees the bill with a UPI pay button, then gives feedback</span></li>
+    </ol>
+  </div>
+  <div class="stage">
+    <section class="pane"><h2>Guest phone · Table 5 <a href="menu.html?t=5" target="_blank">Full page</a></h2>
+      <div class="phone"><iframe src="menu.html?t=5" title="Guest menu, table 5"></iframe></div></section>
+    <section class="pane"><h2>Chef phone <a href="kitchen.html" target="_blank">Full page</a></h2>
+      <div class="phone dark"><iframe src="kitchen.html" title="Kitchen screen"></iframe></div></section>
+    <section class="pane wide"><h2>Owner admin <a href="admin.html" target="_blank">Full page</a></h2>
+      <div class="screen"><iframe src="admin.html" title="Owner admin"></iframe></div></section>
+  </div>
+  <p class="note">Sample restaurant, menu and earlier orders. This demo keeps its data in this browser; the version for a real restaurant adds a server so phones and the kitchen connect over the internet.</p>
+</div>
+</body>
+</html>

@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16130f">
+<title>Kitchen</title>
+<style>
+  :root { --bg: #16130f; --panel: #211d18; --card: #2b2620; --ink: #f6efe6; --muted: #a99d8f; --line: #3a332b; --new: #f0a030; --prep: #e0563f; --ready: #3fb168; }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; min-height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: clip; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+  input { font: inherit; }
+  [hidden] { display: none !important; }
+  .login { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+  .login form { width: 100%; max-width: 360px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 24px; }
+  .login h1 { margin: 0 0 4px; font-size: 22px; }
+  .login p { color: var(--muted); margin: 0 0 16px; }
+  .login input { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); outline: none; font-size: 20px; letter-spacing: .3em; text-align: center; }
+  .login input:focus { border-color: var(--new); }
+  .login button { width: 100%; margin-top: 14px; padding: 14px; border-radius: 12px; background: var(--new); color: #1d1206; font-weight: 800; }
+  .login .err { color: #ff9a8a; margin-top: 12px; min-height: 1.2em; text-align: center; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 12px; text-align: center; }
+
+  header { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 17px; flex: 1; min-width: 120px; }
+  header h1 small { color: var(--muted); font-weight: 500; font-size: 13px; margin-left: 4px; }
+  .clock { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--muted); }
+  .hbtn { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-weight: 700; font-size: 13px; }
+  .hbtn.on { border-color: var(--ready); color: var(--ready); }
+  .soundbar { background: #5a3d10; color: #ffe0a8; text-align: center; padding: 10px; font-weight: 800; width: 100%; }
+  .calls { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 16px 0; }
+  .call { display: flex; align-items: center; gap: 10px; background: #3b2a55; color: #e8dcff; padding: 8px 8px 8px 12px; border-radius: 12px; font-weight: 700; }
+  .call button { background: rgba(255,255,255,.15); padding: 6px 10px; border-radius: 8px; font-size: 13px; }
+
+  .tabs { display: none; gap: 6px; padding: 10px 16px 0; }
+  .tabs button { flex: 1; padding: 10px 6px; border-radius: 10px; background: var(--card); font-weight: 800; border: 1px solid var(--line); font-size: 14px; }
+  .tabs button.on { background: var(--ink); color: var(--bg); }
+  .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 14px 16px 30px; align-items: start; }
+  .col h2 { margin: 0 0 10px; font-size: 14px; letter-spacing: .04em; display: flex; align-items: center; gap: 8px; }
+  .col h2 .n { background: var(--card); border-radius: 999px; padding: 2px 10px; font-size: 13px; }
+  .col.new h2 { color: var(--new); } .col.prep h2 { color: var(--prep); } .col.ready h2 { color: var(--ready); }
+  .none { color: var(--muted); border: 1px dashed var(--line); border-radius: 14px; padding: 22px; text-align: center; }
+  @media (max-width: 860px) { .tabs { display: flex; } .board { grid-template-columns: minmax(0, 1fr); } .col { display: none; } .col.show { display: block; } .col h2 { display: none; } }
+
+  .ticket { background: var(--card); border-radius: 14px; border-top: 5px solid var(--new); margin-bottom: 12px; overflow: hidden; }
+  .ticket.prep { border-top-color: var(--prep); } .ticket.ready { border-top-color: var(--ready); }
+  .ticket.late { box-shadow: 0 0 0 2px var(--prep) inset; }
+  .ticket.flash { animation: flash 1s 3; }
+  @keyframes flash { 50% { background: #4a3a22; } }
+  .t-head { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 14px 4px; gap: 10px; }
+  .t-head .tb { font-size: 22px; font-weight: 800; }
+  .t-head .no { color: var(--muted); font-weight: 700; }
+  .age { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .t-name { padding: 0 14px; color: var(--muted); font-size: 13px; }
+  .t-items { list-style: none; margin: 6px 0 0; padding: 0 14px; }
+  .t-items li { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 16px; font-weight: 700; align-items: center; }
+  .t-items li:last-child { border-bottom: 0; }
+  .q { min-width: 34px; text-align: center; background: var(--bg); border-radius: 8px; padding: 2px 6px; font-weight: 800; }
+  .mark { display: inline-grid; place-items: center; width: 13px; height: 13px; border: 1.5px solid currentColor; border-radius: 3px; flex: none; }
+  .mark::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .mark.veg { color: var(--ready); } .mark.non { color: var(--prep); }
+  .t-note { margin: 8px 14px 0; padding: 8px 10px; border-radius: 10px; background: #4a3a12; color: #ffe3a3; font-weight: 700; font-size: 14px; }
+  .t-foot { padding: 12px 14px 14px; }
+  .lbl { font-size: 13px; color: var(--muted); margin-bottom: 6px; font-weight: 700; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .chips button { padding: 9px 0; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); font-weight: 800; min-width: 48px; }
+  .chips button.on { background: var(--new); color: #1d1206; border-color: var(--new); }
+  .chips input { width: 76px; padding: 8px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); color: var(--ink); font-size: 16px; }
+  .act { display: flex; gap: 8px; }
+  .big { flex: 1; padding: 14px; border-radius: 12px; font-weight: 800; font-size: 15px; }
+  .big.accept { background: var(--new); color: #1d1206; } .big.done { background: var(--ready); color: #08210f; } .big.serve { background: var(--ink); color: var(--bg); }
+  .sm { padding: 12px; border-radius: 12px; border: 1px solid var(--line); font-weight: 800; white-space: nowrap; }
+  .sm.danger { color: #ff9a8a; }
+  .timer { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; gap: 8px; }
+  .timer b { font-size: 30px; font-variant-numeric: tabular-nums; }
+  .timer.late b { color: var(--prep); }
+  .timer span { color: var(--muted); font-size: 13px; text-align: right; }
+  .bar { height: 6px; border-radius: 3px; background: var(--bg); overflow: hidden; margin-bottom: 12px; }
+  .bar i { display: block; height: 100%; background: var(--prep); transition: width 1s linear; }
+  .served { padding: 0 16px 40px; color: var(--muted); }
+  .served summary { cursor: pointer; font-weight: 800; padding: 8px 0; }
+  .served .row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); gap: 10px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-weight: 800; z-index: 30; max-width: calc(100% - 32px); text-align: center; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="js/ui.js"></script>
+<script src="js/store.js"></script>
+<script>
+(function () {
+  'use strict';
+  var esc = UI.esc, S = DB.settings(), orders = [], seen = null, pick = {}, tab = 'new', sound = UI.local('qm-sound') !== false, audio = false, tickT, remindT, unsub;
+  var PREPS = [5, 10, 15, 20, 25, 30, 45];
+  var app = document.getElementById('app');
+  document.title = 'Kitchen · ' + S.name;
+
+  if (UI.session('qm-kitchen') === '1') start(); else login();
+
+  function login(msg) {
+    app.innerHTML = '<div class="login"><form id="f"><h1>👨‍🍳 Kitchen</h1><p>' + esc(S.name) + '<br>New orders from tables appear here.</p>' +
+      '<input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" aria-label="Kitchen PIN" required>' +
+      '<button type="submit">Open kitchen</button><div class="err" id="err">' + esc(msg || '') + '</div><div class="hint">Demo kitchen PIN: 1111</div></form></div>';
+    document.getElementById('pin').focus();
+    document.getElementById('f').onsubmit = function (e) {
+      e.preventDefault(); UI.unlockAudio(); audio = true;
+      try { DB.checkPin('kitchen', document.getElementById('pin').value.trim()); UI.session('qm-kitchen', '1'); start(); }
+      catch (er) { document.getElementById('err').textContent = er.userMessage; }
+    };
+  }
+  function start() {
+    app.innerHTML = '<button class="soundbar" id="sb"' + (audio || !sound ? ' hidden' : '') + '>🔔 Tap here to turn on the new-order sound</button>' +
+      '<header><h1>' + esc(S.name) + '<small>Kitchen</small></h1><span class="clock" id="clock"></span>' +
+      '<button class="hbtn' + (sound ? ' on' : '') + '" id="snd"></button><button class="hbtn" id="fs">Full screen</button><button class="hbtn" id="out">Lock</button></header>' +
+      '<div class="calls" id="calls"></div><div class="tabs" id="tabs"></div><div class="board" id="board"></div><div class="served" id="served"></div>';
+    soundLabel();
+    app.onclick = onClick;
+    app.oninput = function (e) { var id = e.target.dataset.custom; if (id) { var v = e.target.value | 0; if (v > 0) { pick[id] = Math.min(180, v); marks(id); } } };
+    load();
+    unsub = DB.onChange(load);
+    tickT = setInterval(tick, 1000);
+    remindT = setInterval(function () {
+      if (sound && orders.some(function (o) { return o.status === 'placed' && Date.now() - Date.parse(o.created_at) > 60000; })) UI.beep(2, 990);
+    }, 30000);
+  }
+  function soundLabel() { var b = document.getElementById('snd'); b.className = 'hbtn' + (sound ? ' on' : ''); b.textContent = sound ? '🔔 Sound on' : '🔕 Sound off'; }
+
+  function load() {
+    S = DB.settings();
+    orders = DB.orders(Date.now() - 18 * 36e5);
+    var fresh = seen ? orders.filter(function (o) { return o.status === 'placed' && !seen[o.id]; }) : [];
+    seen = seen || {};
+    orders.forEach(function (o) { seen[o.id] = 1; });
+    var calls = DB.calls(), prevCalls = load.calls || {};
+    var newCall = calls.some(function (c) { return !prevCalls[c.id]; }) && load.calls;
+    load.calls = {}; calls.forEach(function (c) { load.calls[c.id] = 1; });
+    render(fresh.map(function (o) { return o.id; }), calls);
+    if (fresh.length) { if (sound) UI.beep(3, 990); UI.toast('🔔 New order · Table ' + fresh[0].table); }
+    else if (newCall && sound) UI.beep(2, 600);
+  }
+  function suggest(o) {
+    var m = o.items.reduce(function (a, l) { return Math.max(a, l.prep || 0); }, 0) || 10;
+    for (var i = 0; i < PREPS.length; i++) if (PREPS[i] >= m) return PREPS[i];
+    return m;
+  }
+  function items(o) {
+    return '<ul class="t-items">' + o.items.map(function (l) { return '<li><span class="q">' + l.qty + '×</span><span class="mark ' + (l.veg ? 'veg' : 'non') + '"></span><span>' + esc(l.name) + '</span></li>'; }).join('') + '</ul>' +
+      (o.note ? '<div class="t-note">📝 ' + esc(o.note) + '</div>' : '');
+  }
+  function head(o) {
+    return '<div class="t-head"><div><span class="tb">Table ' + esc(o.table) + '</span> <span class="no">#' + o.number + '</span></div><div class="age" data-age="' + o.id + '"></div></div>' +
+      (o.name ? '<div class="t-name">👤 ' + esc(o.name) + '</div>' : '');
+  }
+  function tNew(o, flash) {
+    if (pick[o.id] == null) pick[o.id] = suggest(o);
+    return '<div class="ticket' + (flash ? ' flash' : '') + '" id="t-' + o.id + '">' + head(o) + items(o) + '<div class="t-foot"><div class="lbl">How many minutes will it take?</div><div class="chips" id="c-' + o.id + '">' +
+      PREPS.map(function (p) { return '<button data-pick="' + o.id + '" data-m="' + p + '">' + p + '</button>'; }).join('') +
+      '<input data-custom="' + o.id + '" type="number" min="1" max="180" placeholder="Other" aria-label="Other minutes"></div>' +
+      '<div class="act"><button class="big accept" data-act="accept" data-id="' + o.id + '">Accept · <span data-lbl="' + o.id + '">' + pick[o.id] + '</span> min</button><button class="sm danger" data-act="reject" data-id="' + o.id + '">Reject</button></div></div></div>';
+  }
+  function tPrep(o) {
+    return '<div class="ticket prep" id="t-' + o.id + '">' + head(o) + items(o) + '<div class="t-foot"><div class="timer" data-timer="' + o.id + '"><b></b><span></span></div><div class="bar"><i data-bar="' + o.id + '"></i></div>' +
+      '<div class="act"><button class="big done" data-act="ready" data-id="' + o.id + '">✓ Food ready</button><button class="sm" data-act="extend" data-id="' + o.id + '">+5 min</button></div></div></div>';
+  }
+  function tReady(o) {
+    return '<div class="ticket ready" id="t-' + o.id + '">' + head(o) + items(o) + '<div class="t-foot"><div class="act"><button class="big serve" data-act="served" data-id="' + o.id + '">🍽️ Served to table</button><button class="sm" data-act="undo" data-id="' + o.id + '" aria-label="Back to cooking">↩</button></div></div></div>';
+  }
+  function render(flash, calls) {
+    flash = flash || [];
+    var f = function (s, k) { return orders.filter(function (o) { return o.status === s; }).sort(function (a, b) { return Date.parse(a[k]) - Date.parse(b[k]); }); };
+    var cols = [['new', 'New', f('placed', 'created_at'), tNew], ['prep', 'Cooking', f('preparing', 'eta'), tPrep], ['ready', 'Ready', f('ready', 'ready_at'), tReady]];
+    var sv = f('served', 'served_at').reverse();
+    var focusId = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.custom : null, focusVal = focusId ? document.activeElement.value : '';
+    calls = calls || DB.calls();
+    var icon = { waiter: '🙋 Waiter', water: '💧 Water', bill: '🧾 Bill' };
+    document.getElementById('calls').innerHTML = calls.map(function (c) { return '<div class="call">' + icon[c.type] + ' · Table ' + esc(c.table) + ' <span style="opacity:.7;font-weight:500">' + UI.ago(c.created_at) + '</span><button data-call="' + c.id + '">Done</button></div>'; }).join('');
+    document.getElementById('tabs').innerHTML = cols.map(function (c) { return '<button data-tab="' + c[0] + '" class="' + (tab === c[0] ? 'on' : '') + '">' + c[1] + ' (' + c[2].length + ')</button>'; }).join('');
+    document.getElementById('board').innerHTML = cols.map(function (c) {
+      return '<div class="col ' + c[0] + (tab === c[0] ? ' show' : '') + '"><h2>' + c[1].toUpperCase() + ' <span class="n">' + c[2].length + '</span></h2>' +
+        (c[2].length ? c[2].map(function (o) { return c[3](o, flash.indexOf(o.id) >= 0); }).join('') : '<div class="none">' + (c[0] === 'new' ? 'No new orders right now' : 'Nothing here') + '</div>') + '</div>';
+    }).join('');
+    f('placed', 'created_at').forEach(function (o) { marks(o.id); });
+    if (focusId) { var el = document.querySelector('[data-custom="' + focusId + '"]'); if (el) { el.value = focusVal; el.focus(); } }
+    document.getElementById('served').innerHTML = '<details><summary>Served today (' + sv.length + ')</summary>' + sv.slice(0, 40).map(function (o) {
+      return '<div class="row"><span>#' + o.number + ' · Table ' + esc(o.table) + ' · ' + o.items.reduce(function (s, l) { return s + l.qty; }, 0) + ' items</span><span>' + UI.time(o.served_at) + ' <button class="sm" style="padding:4px 10px" data-act="undo" data-id="' + o.id + '" aria-label="Undo served">↩</button></span></div>';
+    }).join('') + '</details>';
+    tick();
+  }
+  function marks(id) {
+    var box = document.getElementById('c-' + id); if (!box) return;
+    [].forEach.call(box.querySelectorAll('[data-pick]'), function (b) { b.classList.toggle('on', +b.dataset.m === pick[id]); });
+    var l = document.querySelector('[data-lbl="' + id + '"]'); if (l) l.textContent = pick[id];
+  }
+  function mmss(ms) { var neg = ms < 0; ms = Math.abs(ms); var m = Math.floor(ms / 6e4), s = Math.floor(ms % 6e4 / 1000); return (neg ? '+' : '') + m + ':' + (s < 10 ? '0' : '') + s; }
+  function tick() {
+    var c = document.getElementById('clock'); if (c) c.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    orders.forEach(function (o) {
+      var a = document.querySelector('[data-age="' + o.id + '"]');
+      if (a) a.textContent = o.status === 'placed' ? UI.ago(o.created_at) : o.status === 'preparing' ? 'started ' + UI.ago(o.accepted_at) : o.status === 'ready' ? 'ready ' + UI.ago(o.ready_at) : '';
+      if (o.status !== 'preparing') return;
+      var t = document.querySelector('[data-timer="' + o.id + '"]'); if (!t) return;
+      var left = Date.parse(o.eta) - Date.now(), total = Date.parse(o.eta) - Date.parse(o.accepted_at);
+      t.className = 'timer' + (left < 0 ? ' late' : '');
+      t.querySelector('b').textContent = mmss(left);
+      t.querySelector('span').textContent = left < 0 ? 'over time' : 'left · due ' + UI.time(o.eta);
+      document.getElementById('t-' + o.id).classList.toggle('late', left < 0);
+      var bar = document.querySelector('[data-bar="' + o.id + '"]'); if (bar) bar.style.width = Math.min(100, Math.max(0, (1 - left / Math.max(1, total)) * 100)) + '%';
+    });
+  }
+  function onClick(e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'sb') { UI.unlockAudio(); audio = true; b.hidden = true; UI.beep(1); return; }
+    if (b.dataset.tab) { tab = b.dataset.tab; render(); return; }
+    if (b.dataset.pick) { pick[b.dataset.pick] = +b.dataset.m; var inp = document.querySelector('[data-custom="' + b.dataset.pick + '"]'); if (inp) inp.value = ''; marks(b.dataset.pick); return; }
+    if (b.dataset.call) { DB.doneCall(b.dataset.call); return; }
+    if (b.id === 'snd') { sound = !sound; UI.local('qm-sound', sound); soundLabel(); if (sound) { UI.unlockAudio(); audio = true; document.getElementById('sb').hidden = true; UI.beep(1); } return; }
+    if (b.id === 'fs') { var d = document.documentElement; try { if (!document.fullscreenElement) d.requestFullscreen(); else document.exitFullscreen(); } catch (er) {} return; }
+    if (b.id === 'out') { if (unsub) unsub(); clearInterval(tickT); clearInterval(remindT); UI.session('qm-kitchen', null); seen = null; login(); return; }
+    var act = b.dataset.act, id = b.dataset.id; if (!act) return;
+    if (act === 'reject' && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again'; return; }
+    try {
+      DB.updateOrder(id, act, act === 'accept' ? pick[id] : 5);
+      if (act === 'accept') { UI.toast('Accepted · guest sees ' + pick[id] + ' min'); if (window.innerWidth <= 860) { tab = 'prep'; render(); } }
+      if (act === 'ready') UI.toast('Marked ready · guest notified');
+    } catch (er) { UI.toast(er.userMessage || 'Could not update'); }
+  }
+})();
+</script>
+</body>
+</html>

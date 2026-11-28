@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Menu</title>
+<style>
+  :root {
+    --bg: #fbf7f2; --card: #fff; --ink: #1f1a17; --muted: #6f655d; --line: #ece4da; --brand: #b3261e;
+    --ok: #1b7f3b; --ok-soft: #e4f4e8; --veg: #1b7f3b; --nonveg: #a5281b; --gold: #b7791f;
+    --shadow: 0 6px 24px rgba(60, 30, 10, .10); --r: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; min-width: 0; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: clip; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+  input, textarea { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 16px; }
+
+  .hero { background: var(--brand); background-image: linear-gradient(160deg, rgba(0,0,0,.25), rgba(0,0,0,0) 60%, rgba(255,180,80,.25)); color: #fff; padding: calc(20px + env(safe-area-inset-top)) 0 54px; }
+  .hero .row { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 54px; height: 54px; border-radius: 14px; background: #fff; object-fit: cover; flex: none; }
+  .hero h1 { margin: 0; font-size: 24px; letter-spacing: -.01em; line-height: 1.15; }
+  .hero p { margin: 2px 0 0; opacity: .88; font-size: 14px; }
+  .hero .grow { flex: 1; }
+  .chip-table { background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.4); padding: 6px 12px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .pill { display: inline-flex; gap: 8px; align-items: center; background: #fff; color: var(--brand); padding: 8px 14px; border-radius: 999px; font-weight: 700; box-shadow: var(--shadow); }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: pulse 1.4s infinite; }
+  .pill.ghost { background: rgba(255,255,255,.16); color: #fff; box-shadow: none; border: 1px solid rgba(255,255,255,.4); }
+  @keyframes pulse { 50% { opacity: .25; } }
+
+  .tools { position: sticky; top: 0; z-index: 5; margin-top: -38px; }
+  .tools .box { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 10px; }
+  .search { display: flex; gap: 8px; }
+  .search input { flex: 1; border: 1px solid var(--line); background: var(--bg); border-radius: 12px; padding: 10px 12px; outline: none; font-size: 16px; }
+  .search input:focus { border-color: var(--brand); }
+  .vegt { display: flex; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; font-weight: 700; font-size: 13px; white-space: nowrap; }
+  .vegt[aria-pressed="true"] { border-color: var(--veg); background: var(--ok-soft); color: var(--veg); }
+  .cats { display: flex; gap: 8px; overflow-x: auto; margin-top: 10px; scrollbar-width: none; }
+  .cats::-webkit-scrollbar { display: none; }
+  .cats button { flex: none; padding: 7px 14px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); font-weight: 700; font-size: 13px; }
+  .cats button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  main { padding-bottom: 130px; }
+  section h2 { font-size: 18px; margin: 26px 0 6px; }
+  .item { display: flex; gap: 14px; padding: 16px 0 20px; border-bottom: 1px solid var(--line); }
+  .item:last-child { border-bottom: 0; }
+  .item .info { flex: 1; }
+  .item h3 { margin: 4px 0 2px; font-size: 16px; }
+  .item .price { font-weight: 800; }
+  .item .desc { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+  .item .meta { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .best { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 800; color: var(--gold); background: #fdf1dc; padding: 2px 7px; border-radius: 6px; vertical-align: 1px; }
+  .mark { display: inline-grid; place-items: center; width: 15px; height: 15px; border: 1.5px solid currentColor; border-radius: 3px; vertical-align: -2px; flex: none; }
+  .mark::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .mark.veg { color: var(--veg); } .mark.non { color: var(--nonveg); }
+  .mark.non::after { border-radius: 0; width: 0; height: 0; background: none; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 7px solid currentColor; }
+  .thumb { position: relative; flex: none; width: 118px; }
+  .thumb .img { width: 118px; height: 106px; border-radius: 14px; background: linear-gradient(135deg, #fde3c8, #f8c9a8); display: grid; place-items: center; font-size: 46px; overflow: hidden; }
+  .thumb .img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .addbtn { position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%); min-width: 94px; height: 36px; border-radius: 10px; background: #fff; color: var(--ok); border: 1px solid #cfe5d5; font-weight: 800; box-shadow: 0 3px 10px rgba(0,0,0,.10); letter-spacing: .03em; }
+  .stepper { position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%); display: flex; align-items: center; height: 36px; border-radius: 10px; background: var(--ok); color: #fff; box-shadow: 0 3px 10px rgba(0,0,0,.15); overflow: hidden; }
+  .stepper button { width: 34px; height: 36px; color: inherit; font-size: 20px; font-weight: 700; }
+  .stepper span { min-width: 24px; text-align: center; font-weight: 800; }
+  .item.off { opacity: .55; }
+  .item.off .addbtn { color: var(--muted); border-color: var(--line); cursor: not-allowed; font-size: 12px; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); pointer-events: none; }
+  .dock .in { max-width: 688px; margin: 0 auto; display: flex; gap: 10px; align-items: stretch; }
+  .dock button { pointer-events: auto; }
+  .waiter { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 0 14px; font-weight: 700; box-shadow: var(--shadow); white-space: nowrap; min-height: 54px; }
+  .cartbtn { flex: 1; display: flex; justify-content: space-between; align-items: center; background: var(--ok); color: #fff; padding: 12px 16px; border-radius: 14px; font-weight: 800; box-shadow: 0 10px 30px rgba(27,127,59,.35); text-align: left; }
+  .cartbtn small { display: block; font-weight: 500; opacity: .9; font-size: 12px; }
+
+  .scrim { position: fixed; inset: 0; background: rgba(20,10,5,.45); z-index: 20; animation: fade .2s; }
+  @keyframes fade { from { opacity: 0; } }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; background: var(--bg); border-radius: 22px 22px 0 0; max-height: 92vh; overflow: auto; animation: up .25s ease-out; padding-bottom: env(safe-area-inset-bottom); }
+  @keyframes up { from { transform: translateY(40px); opacity: 0; } }
+  .sheet .wrap { padding-top: 8px; padding-bottom: 20px; }
+  .grab { width: 44px; height: 5px; border-radius: 3px; background: #d8cec3; margin: 6px auto 10px; }
+  .sheet h2 { margin: 0 0 12px; font-size: 20px; display: flex; justify-content: space-between; align-items: center; }
+  .x { width: 36px; height: 36px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); font-size: 18px; }
+  .panel { background: var(--card); border-radius: var(--r); padding: 6px 14px; border: 1px solid var(--line); margin-bottom: 12px; }
+  .line { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .line:last-child { border-bottom: 0; }
+  .line .n { flex: 1; }
+  .qty { display: flex; align-items: center; border: 1px solid #cfe5d5; color: var(--ok); border-radius: 10px; background: #fff; }
+  .qty button { height: 34px; width: 32px; font-size: 18px; font-weight: 700; }
+  .qty span { min-width: 22px; text-align: center; font-weight: 800; }
+  .line .amt { width: 72px; text-align: right; font-weight: 700; white-space: nowrap; }
+  label.f { display: block; font-size: 13px; font-weight: 700; color: var(--muted); margin: 4px 0 6px; }
+  .field { width: 100%; border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 11px 12px; outline: none; resize: vertical; font-size: 16px; }
+  .field:focus { border-color: var(--brand); }
+  .bill div { display: flex; justify-content: space-between; padding: 6px 0; color: var(--muted); }
+  .bill div.tot { color: var(--ink); font-weight: 800; font-size: 17px; border-top: 1px dashed var(--line); padding-top: 10px; margin-top: 4px; }
+  .primary { width: 100%; background: var(--brand); color: #fff; padding: 15px; border-radius: 14px; font-weight: 800; font-size: 16px; }
+  .primary:disabled { opacity: .6; }
+  .secondary { width: 100%; padding: 13px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); font-weight: 700; }
+  .err { background: #fdecea; color: #8c1d17; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 14px; }
+  .opts { display: grid; gap: 10px; }
+  .opts button { display: flex; gap: 14px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; font-weight: 700; text-align: left; font-size: 16px; }
+  .opts button span { font-size: 26px; }
+
+  .track { padding: calc(16px + env(safe-area-inset-top)) 0 40px; }
+  .track .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .back { font-weight: 800; color: var(--brand); padding: 8px 0; text-decoration: none; }
+  .tag { background: var(--card); border: 1px solid var(--line); padding: 6px 12px; border-radius: 999px; font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ordno { text-align: center; margin: 10px 0 0; color: var(--muted); font-weight: 700; font-size: 13px; }
+  .ordno b { display: block; color: var(--ink); font-size: 30px; }
+  .ring { position: relative; width: 230px; height: 230px; margin: 14px auto 4px; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .bgc { stroke: var(--line); }
+  .ring .fg { stroke: var(--brand); transition: stroke-dashoffset 1s linear; stroke-linecap: round; }
+  .ring.done .fg { stroke: var(--ok); }
+  .ring.wait .fg { stroke: #e7b8a6; stroke-dasharray: 60 493; animation: spin 1.6s linear infinite; }
+  @keyframes spin { to { stroke-dashoffset: -553; } }
+  .ring .mid { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .ring .big { font-size: 46px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .ring .small { color: var(--muted); font-weight: 700; font-size: 13px; }
+  .ring .emoji { font-size: 54px; line-height: 1.1; }
+  .headline { text-align: center; font-size: 21px; font-weight: 800; margin: 8px 0 2px; }
+  .subline { text-align: center; color: var(--muted); margin: 0 0 14px; }
+  .steps { display: flex; justify-content: space-between; position: relative; margin: 20px 0 24px; }
+  .steps::before, .steps .bar { content: ""; position: absolute; left: 12.5%; top: 15px; height: 3px; background: var(--line); }
+  .steps::before { right: 12.5%; }
+  .steps .bar { background: var(--ok); transition: width .6s; }
+  .step { position: relative; z-index: 1; width: 25%; text-align: center; font-size: 12px; color: var(--muted); font-weight: 700; }
+  .step i { display: grid; place-items: center; width: 32px; height: 32px; margin: 0 auto 6px; border-radius: 50%; background: var(--card); border: 2px solid var(--line); font-style: normal; font-size: 15px; }
+  .step.done i { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .step.now i { border-color: var(--brand); box-shadow: 0 0 0 5px rgba(179,38,30,.12); }
+  .step.done, .step.now { color: var(--ink); }
+  .step small { display: block; font-weight: 500; color: var(--muted); }
+  .notice { border-radius: 14px; padding: 12px 14px; margin: 14px 0; font-weight: 700; text-align: center; }
+  .notice.bad { background: #fdecea; color: #8c1d17; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-bottom: 12px; }
+  .card h3 { margin: 0 0 4px; font-size: 17px; }
+  .stars { display: flex; gap: 6px; margin: 6px 0 10px; }
+  .stars button { font-size: 32px; line-height: 1; color: #d9cfc4; padding: 2px; }
+  .stars button.on { color: #f2a516; }
+  .billcard { border: 2px solid var(--ok); }
+  .billcard .amt { font-size: 28px; font-weight: 800; }
+  .upi { display: flex; gap: 14px; align-items: center; margin-top: 10px; }
+  .upi svg { width: 120px; height: 120px; flex: none; background: #fff; }
+  .paybtn { display: block; text-align: center; background: var(--ok); color: #fff; padding: 14px; border-radius: 14px; font-weight: 800; text-decoration: none; margin-top: 12px; }
+  .paid { background: var(--ok-soft); color: var(--ok); font-weight: 800; text-align: center; padding: 10px; border-radius: 12px; margin-top: 10px; }
+  .others button { width: 100%; display: flex; justify-content: space-between; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
+  .badge { font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: #fbe9e6; color: var(--brand); }
+  .badge.ready, .badge.served { background: var(--ok-soft); color: var(--ok); }
+  .toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 12px; z-index: 40; font-weight: 700; box-shadow: var(--shadow); max-width: calc(100% - 32px); text-align: center; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="layer"></div>
+<script src="js/qrcode.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/store.js"></script>
+<script>
+(function () {
+  'use strict';
+  var esc = UI.esc, S = DB.settings(), menu = DB.menu();
+  var TABLE = UI.param('t') || UI.session('qm-table') || '';
+  var CART_KEY = 'qm-cart-' + TABLE, MINE = 'qm-mine';
+  var cart = UI.local(CART_KEY) || {}, vegOnly = false, query = '', current = null, tickT = null, lastStatus = {}, activeCat = '';
+  var app = document.getElementById('app'), layer = document.getElementById('layer');
+  function money(n) { return UI.money(n, S.currency); }
+  function mine() { var cut = Date.now() - 8 * 36e5; return (UI.local(MINE) || []).filter(function (m) { return m.at > cut && DB.order(m.id); }); }
+  function addMine(o) { var m = mine(); m.unshift({ id: o.id, at: Date.now(), n: o.number }); UI.local(MINE, m.slice(0, 20)); }
+  function saveCart() { UI.local(CART_KEY, cart); }
+  function item(id) { return menu.find(function (i) { return i.id === id; }); }
+
+  UI.brand(S);
+  document.title = S.name + ' · Menu';
+  Object.keys(cart).forEach(function (id) { if (!item(id)) delete cart[id]; });
+
+  DB.onChange(function () {
+    S = DB.settings(); menu = DB.menu(); UI.brand(S);
+    if (current) refreshTracker(); else if (!layer.innerHTML) renderMenu(true); else renderDock();
+  });
+  window.addEventListener('hashchange', route);
+  route();
+
+  function route() {
+    var m = location.hash.match(/order-([\w-]+)/);
+    closeSheet();
+    if (m) showTracker(m[1]); else { stopTracker(); renderMenu(); }
+  }
+
+  // ---------------- menu ----------------
+  function cats() { var c = []; menu.forEach(function (i) { if (c.indexOf(i.category) < 0) c.push(i.category); }); return c; }
+  function visible(i) {
+    if (vegOnly && !i.veg) return false;
+    if (!query) return true;
+    return (i.name + ' ' + i.description + ' ' + i.category).toLowerCase().indexOf(query.toLowerCase()) >= 0;
+  }
+  function count() { return Object.keys(cart).reduce(function (s, k) { return s + cart[k]; }, 0); }
+  function subtotal() { return Object.keys(cart).reduce(function (s, k) { var it = item(k); return s + (it ? it.price * cart[k] : 0); }, 0); }
+
+  function renderMenu(keep) {
+    var y = window.scrollY, active = mine();
+    app.innerHTML = '<header class="hero"><div class="wrap"><div class="row">' +
+      (S.logo ? '<img class="logo" src="' + esc(S.logo) + '" alt="">' : '') +
+      '<div class="grow"><h1>' + esc(S.name) + '</h1><p>' + esc(S.tagline) + '</p></div>' +
+      (TABLE ? '<span class="chip-table">Table ' + esc(TABLE) + '</span>' : '') + '</div>' +
+      (active.length ? '<div class="pills"><button class="pill" data-go="' + active[0].id + '"><span class="dot"></span>Track order #' + active[0].n + ' →</button>' +
+        (active.length > 1 ? '<span class="pill ghost">' + active.length + ' orders</span>' : '') + '</div>' : '') +
+      '</div></header>' +
+      '<div class="tools"><div class="wrap"><div class="box"><div class="search"><input id="q" type="search" placeholder="Search dishes" value="' + esc(query) + '" aria-label="Search the menu">' +
+      '<button class="vegt" id="veg" aria-pressed="' + vegOnly + '"><span class="mark veg"></span>Veg only</button></div>' +
+      '<div class="cats" id="cats">' + cats().map(function (c) { return '<button data-cat="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div></div></div></div>' +
+      '<main class="wrap" id="list">' + listHtml() + '</main><div class="dock"><div class="in" id="dock"></div></div>';
+    var q = document.getElementById('q');
+    q.oninput = function () { query = q.value.trim(); document.getElementById('list').innerHTML = listHtml(); spy(); };
+    app.onclick = onMenuClick;
+    renderDock(); spy();
+    if (keep) window.scrollTo(0, y);
+  }
+  function listHtml() {
+    var out = '';
+    cats().forEach(function (c) {
+      var list = menu.filter(function (i) { return i.category === c && visible(i); });
+      if (list.length) out += '<section data-cat="' + esc(c) + '"><h2>' + esc(c) + '</h2>' + list.map(itemHtml).join('') + '</section>';
+    });
+    return out || '<div class="empty">No dishes match your search.</div>';
+  }
+  function itemHtml(i) {
+    var q = cart[i.id] || 0;
+    var ctl = !i.available ? '<button class="addbtn" disabled>SOLD OUT</button>' :
+      q ? '<div class="stepper"><button data-dec="' + i.id + '" aria-label="Remove one ' + esc(i.name) + '">−</button><span>' + q + '</span><button data-inc="' + i.id + '" aria-label="Add one ' + esc(i.name) + '">+</button></div>' :
+          '<button class="addbtn" data-inc="' + i.id + '" aria-label="Add ' + esc(i.name) + '">ADD</button>';
+    return '<div class="item' + (i.available ? '' : ' off') + '" id="it-' + i.id + '"><div class="info"><span class="mark ' + (i.veg ? 'veg' : 'non') + '" title="' + (i.veg ? 'Veg' : 'Non-veg') + '"></span>' +
+      (i.bestseller ? '<span class="best">★ Bestseller</span>' : '') +
+      '<h3>' + esc(i.name) + '</h3><div class="price">' + money(i.price) + '</div>' +
+      (i.description ? '<p class="desc">' + esc(i.description) + '</p>' : '') + '<div class="meta">⏱ about ' + i.prep + ' min</div></div>' +
+      '<div class="thumb"><div class="img">' + (i.photo ? '<img src="' + esc(i.photo) + '" alt="' + esc(i.name) + '">' : esc(i.emoji || '🍽️')) + '</div>' + ctl + '</div></div>';
+  }
+  function change(id, d) {
+    var it = item(id); if (!it || (!it.available && d > 0)) return;
+    var q = (cart[id] || 0) + d;
+    if (q <= 0) delete cart[id]; else cart[id] = Math.min(50, q);
+    saveCart();
+    var el = document.getElementById('it-' + id);
+    if (el) { var t = document.createElement('div'); t.innerHTML = itemHtml(it); el.replaceWith(t.firstChild); }
+    renderDock();
+    if (navigator.vibrate) navigator.vibrate(8);
+  }
+  function renderDock() {
+    var dock = document.getElementById('dock'); if (!dock) return;
+    var n = count();
+    dock.innerHTML = '<button class="waiter" id="callw">🙋 Call waiter</button>' +
+      (n ? '<button class="cartbtn" id="opencart"><span>' + n + ' item' + (n > 1 ? 's' : '') + ' · ' + money(subtotal()) + '<small>plus GST</small></span><span>View cart →</span></button>' : '');
+  }
+  function onMenuClick(e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.inc) change(b.dataset.inc, 1);
+    else if (b.dataset.dec) change(b.dataset.dec, -1);
+    else if (b.dataset.cat) {
+      var sec = document.querySelector('main section[data-cat="' + CSS.escape(b.dataset.cat) + '"]');
+      if (sec) window.scrollTo({ top: sec.getBoundingClientRect().top + window.scrollY - 130, behavior: 'smooth' });
+    } else if (b.id === 'veg') { vegOnly = !vegOnly; renderMenu(true); }
+    else if (b.dataset.go) location.hash = 'order-' + b.dataset.go;
+    else if (b.id === 'opencart') openCart();
+    else if (b.id === 'callw') openCall();
+  }
+  function spy() {
+    var secs = [].slice.call(document.querySelectorAll('main section')), btns = [].slice.call(document.querySelectorAll('#cats button'));
+    function on() {
+      var cur = secs.length ? secs[0].dataset.cat : '';
+      secs.forEach(function (s) { if (s.getBoundingClientRect().top < 170) cur = s.dataset.cat; });
+      if (cur === activeCat) return;
+      activeCat = cur;
+      btns.forEach(function (b) { var hit = b.dataset.cat === cur; b.classList.toggle('on', hit); if (hit) b.scrollIntoView({ block: 'nearest', inline: 'center' }); });
+    }
+    activeCat = null; window.onscroll = on; on();
+  }
+
+  // ---------------- sheets ----------------
+  function closeSheet() { layer.innerHTML = ''; document.body.style.overflow = ''; }
+  function sheet(html) {
+    layer.innerHTML = '<div class="scrim" data-close="1"></div><div class="sheet" role="dialog"><div class="wrap"><div class="grab"></div>' + html + '</div></div>';
+    document.body.style.overflow = 'hidden';
+  }
+  function needTable(cb) {
+    if (TABLE) return cb();
+    sheet('<h2>Your table number <button class="x" data-close="1" aria-label="Close">×</button></h2><p style="color:var(--muted);margin-top:0">It is printed on the QR card on your table.</p>' +
+      '<input class="field" id="tno" inputmode="numeric" maxlength="12" placeholder="e.g. 7"><div style="height:12px"></div><button class="primary" id="tok">Continue</button>');
+    var go = function () { var v = document.getElementById('tno').value.trim(); if (!v) return; TABLE = v; UI.session('qm-table', v); CART_KEY = 'qm-cart-' + v; saveCart(); closeSheet(); cb(); };
+    layer.onclick = function (e) { if (e.target.dataset.close) closeSheet(); if (e.target.id === 'tok') go(); };
+    document.getElementById('tno').focus();
+  }
+  function openCall() {
+    needTable(function () {
+      sheet('<h2>How can we help? <button class="x" data-close="1" aria-label="Close">×</button></h2><div class="opts">' +
+        '<button data-call="waiter"><span>🙋</span>Call the waiter</button><button data-call="water"><span>💧</span>Bring water</button><button data-call="bill"><span>🧾</span>Ask for the bill</button></div>');
+      layer.onclick = function (e) {
+        if (e.target.dataset.close) return closeSheet();
+        var b = e.target.closest('[data-call]'); if (!b) return;
+        DB.call(TABLE, b.dataset.call); closeSheet();
+        UI.toast(b.dataset.call === 'bill' ? '🧾 Your bill is being prepared' : '🙋 A waiter is on the way to Table ' + TABLE);
+      };
+    });
+  }
+  function openCart(err) {
+    var ids = Object.keys(cart);
+    if (!ids.length) return closeSheet();
+    var sub = subtotal(), gst = Math.round(sub * (S.gstRate || 0)) / 100, draft = UI.local('qm-draft') || {};
+    sheet('<h2>Your order <button class="x" data-close="1" aria-label="Close">×</button></h2>' + (err ? '<div class="err">' + esc(err) + '</div>' : '') +
+      '<div class="panel">' + ids.map(function (id) {
+        var it = item(id); if (!it) return '';
+        return '<div class="line"><span class="mark ' + (it.veg ? 'veg' : 'non') + '"></span><div class="n"><b>' + esc(it.name) + '</b><br><small style="color:var(--muted)">' + money(it.price) + '</small></div>' +
+          '<div class="qty"><button data-dec="' + id + '" aria-label="Remove one">−</button><span>' + cart[id] + '</span><button data-inc="' + id + '" aria-label="Add one">+</button></div><div class="amt">' + money(it.price * cart[id]) + '</div></div>';
+      }).join('') + '</div>' +
+      (TABLE ? '' : '<label class="f" for="tbl">Table number</label><input class="field" id="tbl" inputmode="numeric" maxlength="12" placeholder="e.g. 7" style="margin-bottom:12px">') +
+      '<label class="f" for="note">Cooking instructions (optional)</label><textarea class="field" id="note" rows="2" maxlength="300" placeholder="e.g. less spicy, no onion">' + esc(draft.note || '') + '</textarea>' +
+      '<label class="f" for="nm" style="margin-top:10px">Your name (optional)</label><input class="field" id="nm" maxlength="40" value="' + esc(draft.name || '') + '">' +
+      '<div class="panel bill" style="margin-top:14px;padding:10px 14px"><div><span>Item total</span><span>' + money(sub) + '</span></div>' +
+      (S.gstRate ? '<div><span>GST (' + S.gstRate + '%)</span><span>' + money(gst) + '</span></div>' : '') +
+      '<div class="tot"><span>Estimated total</span><span>' + money(sub + gst) + '</span></div></div>' +
+      '<button class="primary" id="place">Place order</button><p style="text-align:center;color:var(--muted);font-size:12px;margin:10px 0 0">You pay at the end of your meal. Your bill will appear here and can be paid by UPI.</p>');
+    var keep = function () { UI.local('qm-draft', { note: document.getElementById('note').value, name: document.getElementById('nm').value }); };
+    document.getElementById('note').oninput = keep; document.getElementById('nm').oninput = keep;
+    layer.onclick = function (e) {
+      if (e.target.dataset.close) return closeSheet();
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.inc || b.dataset.dec) { keep(); change(b.dataset.inc || b.dataset.dec, b.dataset.inc ? 1 : -1); openCart(); }
+      else if (b.id === 'place') place(b);
+    };
+  }
+  function place(btn) {
+    var t = document.getElementById('tbl'), table = TABLE || (t && t.value.trim());
+    if (!table) { t.focus(); t.style.borderColor = 'var(--brand)'; return; }
+    UI.unlockAudio();
+    btn.disabled = true; btn.textContent = 'Sending to the kitchen…';
+    try {
+      var o = DB.placeOrder(table, Object.keys(cart).map(function (id) { return { id: id, qty: cart[id] }; }),
+        document.getElementById('note').value.trim(), document.getElementById('nm').value.trim());
+      if (!TABLE) { TABLE = table; UI.session('qm-table', table); }
+      addMine(o); cart = {}; saveCart(); UI.local('qm-draft', { name: document.getElementById('nm').value });
+      closeSheet(); location.hash = 'order-' + o.id;
+    } catch (e) { menu = DB.menu(); openCart(e.userMessage || 'Could not place the order. Please try again.'); }
+  }
+
+  // ---------------- tracker ----------------
+  function stopTracker() { clearInterval(tickT); tickT = null; current = null; }
+  function showTracker(id) {
+    stopTracker(); window.onscroll = null; window.scrollTo(0, 0);
+    current = DB.order(id);
+    if (!current) { app.innerHTML = '<div class="wrap track"><a href="#" class="back">← Menu</a><p class="empty">Order not found.</p></div>'; return; }
+    lastStatus[id] = current.status;
+    renderTracker();
+    tickT = setInterval(clock, 1000);
+  }
+  function refreshTracker() {
+    var o = DB.order(current.id); if (!o) return;
+    var prev = lastStatus[o.id]; lastStatus[o.id] = o.status;
+    var ae = document.activeElement;
+    var typing = ae && ae.id === 'fbt' && ae.value;
+    current = o;
+    if (!typing) renderTracker();
+    if (prev !== o.status) {
+      if (o.status === 'preparing') { UI.toast('👨‍🍳 The kitchen started on your order'); UI.beep(1, 660); }
+      if (o.status === 'ready') { UI.toast('✅ Your food is ready!'); UI.beep(3, 880); if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 300]); }
+    }
+  }
+  var STEP = { placed: 0, preparing: 1, ready: 2, served: 3 };
+  var rating = { food: 0, service: 0 };
+  function renderTracker() {
+    var o = current, st = STEP[o.status] || 0, bill = DB.billForOrder(o.id);
+    var steps = [['🧾', 'Placed', o.created_at], ['👨‍🍳', 'Cooking', o.accepted_at], ['✅', 'Ready', o.ready_at], ['🍽️', 'Served', o.served_at]];
+    var others = mine().filter(function (m) { return m.id !== o.id; });
+    var html = '<div class="wrap track"><div class="top"><a href="#" class="back">← Menu</a><span class="tag">' + esc(S.name) + ' · Table ' + esc(o.table) + '</span></div>' +
+      '<div class="ordno">Order<b>#' + o.number + '</b></div>';
+    if (o.status === 'rejected') html += '<div class="notice bad">Sorry, the kitchen could not take this order (a dish may have run out). Please ask a waiter.</div>';
+    else html += '<div class="ring" id="ring"><svg viewBox="0 0 200 200"><circle class="bgc" cx="100" cy="100" r="88" fill="none" stroke-width="12"/><circle class="fg" id="arc" cx="100" cy="100" r="88" fill="none" stroke-width="12" stroke-dasharray="553" stroke-dashoffset="553"/></svg><div class="mid" id="mid"></div></div>' +
+      '<div class="headline" id="head"></div><p class="subline" id="sub"></p>' +
+      '<div class="steps"><div class="bar" style="width:' + st * 25 + '%"></div>' + steps.map(function (s, i) {
+        var done = i < st || o.status === 'served';
+        return '<div class="step ' + (done ? 'done' : i === st ? 'now' : '') + '"><i>' + (done ? '✓' : s[0]) + '</i>' + s[1] + '<small>' + (i <= st ? UI.time(s[2]) : '&nbsp;') + '</small></div>';
+      }).join('') + '</div>';
+    if (bill && bill.status !== 'cancelled') {
+      var link = UI.upiLink(S, bill.total, 'Bill ' + bill.number);
+      html += '<div class="card billcard"><h3>Your bill · Table ' + esc(bill.table) + '</h3><div class="amt">' + money(bill.total) + '</div>' +
+        '<div style="color:var(--muted);font-size:13px">Bill no. ' + bill.number + ' · includes GST</div>' +
+        (bill.status === 'paid' ? '<div class="paid">✓ Paid by ' + esc(bill.method) + '. Thank you!</div>' :
+          (link ? '<a class="paybtn" href="' + esc(link) + '">Pay ' + money(bill.total) + ' with UPI app</a><div class="upi">' + UI.qrSvg(link) + '<div style="font-size:13px;color:var(--muted)">Or scan this code from another phone.<br><b style="color:var(--ink)">' + esc(S.upiId) + '</b><br>You can also pay by cash or card at the counter.</div></div>' : '<p>Please pay at the counter.</p>')) + '</div>';
+    }
+    if ((o.status === 'served' || bill) && !DB.hasFeedback(o.id)) {
+      html += '<div class="card" id="fbc"><h3>How was your meal?</h3><div style="font-weight:700;margin-top:8px">Food</div><div class="stars" data-k="food">' + stars(rating.food) + '</div>' +
+        '<div style="font-weight:700">Service</div><div class="stars" data-k="service">' + stars(rating.service) + '</div>' +
+        '<textarea class="field" id="fbt" rows="2" maxlength="500" placeholder="Anything we can do better? (optional)"></textarea><div style="height:10px"></div><button class="primary" id="fbs">Send feedback</button></div>';
+    } else if (DB.hasFeedback(o.id)) html += '<div class="card" style="text-align:center;font-weight:700">🙏 Thanks for your feedback!</div>';
+    html += '<div class="panel">' + o.items.map(function (l) {
+        return '<div class="line"><span class="mark ' + (l.veg ? 'veg' : 'non') + '"></span><div class="n">' + esc(l.name) + ' <span style="color:var(--muted)">× ' + l.qty + '</span></div><div class="amt">' + money(l.price * l.qty) + '</div></div>';
+      }).join('') + '</div>' + (o.note ? '<div class="card" style="padding:12px 14px"><b>Note for the kitchen:</b> ' + esc(o.note) + '</div>' : '') +
+      '<button class="primary" id="more">+ Order more food</button><div style="height:10px"></div><button class="secondary" id="callw2">🙋 Call waiter / ask for bill</button>' +
+      (others.length ? '<div class="others"><h3 style="margin:20px 0 8px;font-size:15px">Your other orders</h3>' + others.map(function (m) {
+        var x = DB.order(m.id); return '<button data-go="' + m.id + '"><span>Order #' + m.n + '</span><span class="badge ' + x.status + '">' + label(x.status) + '</span></button>';
+      }).join('') + '</div>' : '') + '</div>';
+    app.innerHTML = html;
+    app.onclick = function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'more') location.hash = '';
+      else if (b.id === 'callw2') openCall();
+      else if (b.dataset.go) location.hash = 'order-' + b.dataset.go;
+      else if (b.dataset.star) {
+        var k = b.parentNode.dataset.k; rating[k] = +b.dataset.star; b.parentNode.innerHTML = stars(rating[k]);
+      } else if (b.id === 'fbs') {
+        if (!rating.food) { UI.toast('Please tap a star for the food'); return; }
+        try { DB.addFeedback(o.table, rating.food, rating.service || rating.food, document.getElementById('fbt').value, o.id); rating = { food: 0, service: 0 }; renderTracker(); UI.toast('🙏 Thank you!'); }
+        catch (er) { UI.toast(er.userMessage || 'Could not send'); }
+      }
+    };
+    clock();
+  }
+  function stars(n) { var s = ''; for (var i = 1; i <= 5; i++) s += '<button data-star="' + i + '" class="' + (i <= n ? 'on' : '') + '" aria-label="' + i + ' star' + (i > 1 ? 's' : '') + '">★</button>'; return s; }
+  function label(s) { return { placed: 'Waiting', preparing: 'Cooking', ready: 'Ready', served: 'Served', rejected: 'Not accepted' }[s] || ''; }
+  function clock() {
+    var o = current, ring = document.getElementById('ring'); if (!o || !ring) return;
+    var arc = document.getElementById('arc'), mid = document.getElementById('mid'), h = '', s = '';
+    ring.className = 'ring';
+    if (o.status === 'placed') {
+      ring.classList.add('wait');
+      var est = o.items.reduce(function (m, l) { return Math.max(m, l.prep || 0); }, 0);
+      mid.innerHTML = '<div class="emoji">🧾</div><div class="small">Sent to kitchen</div>';
+      h = 'Waiting for the chef to confirm'; s = 'Usually ready in about ' + est + '–' + (est + 5) + ' min';
+    } else if (o.status === 'preparing') {
+      var a = Date.parse(o.accepted_at), z = Date.parse(o.eta), left = z - Date.now();
+      arc.style.strokeDashoffset = String(553 * (1 - Math.min(1, Math.max(0, (Date.now() - a) / Math.max(1, z - a)))));
+      if (left > 0) {
+        var m = Math.floor(left / 6e4), sec = Math.floor(left % 6e4 / 1000);
+        mid.innerHTML = '<div class="big">' + m + ':' + (sec < 10 ? '0' : '') + sec + '</div><div class="small">min left</div>';
+        h = 'Your food is being cooked'; s = 'Ready by about ' + UI.time(o.eta);
+      } else { mid.innerHTML = '<div class="emoji">🔥</div><div class="small">Almost there</div>'; h = 'Final touches…'; s = 'Taking a little longer than planned. Thanks for waiting!'; }
+    } else if (o.status === 'ready') {
+      ring.classList.add('done'); arc.style.strokeDashoffset = '0';
+      mid.innerHTML = '<div class="emoji">✅</div><div class="small">Ready</div>'; h = 'Your food is ready!'; s = 'It is on its way to Table ' + o.table + '.';
+    } else if (o.status === 'served') {
+      ring.classList.add('done'); arc.style.strokeDashoffset = '0';
+      mid.innerHTML = '<div class="emoji">😋</div><div class="small">Served</div>'; h = 'Enjoy your meal!'; s = 'Want anything else? Order more below.';
+    }
+    document.getElementById('head').textContent = h; document.getElementById('sub').textContent = s;
+  }
+})();
+</script>
+</body>
+</html>
