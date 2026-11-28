@@ -278,8 +278,7 @@
     modal('<div class="bar"><h2>Bill no. ' + b.number + '</h2><button class="icon" data-close="1" aria-label="Close">×</button></div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;justify-content:center;align-items:center">' +
       (b.status === 'unpaid' ? '<span class="muted" style="font-size:13px">Paid by:</span><button class="btn ok" data-pay="UPI" data-b="' + b.id + '">UPI</button><button class="btn ok" data-pay="Cash" data-b="' + b.id + '">Cash</button><button class="btn ok" data-pay="Card" data-b="' + b.id + '">Card</button>' : '') +
-      '<button class="btn line" data-print="' + b.id + '">🖨 Print</button>' + (b.status === 'unpaid' ? '<button class="btn line danger" data-cancel="' + b.id + '">Cancel bill</button>' : '') + '</div>' +
-      (b.status !== 'cancelled' ? '<div style="display:flex;gap:8px;margin-bottom:14px;max-width:340px;margin-left:auto;margin-right:auto"><input class="field" id="wa-phone" type="tel" inputmode="tel" maxlength="16" placeholder="Guest WhatsApp no. (optional)" aria-label="Guest WhatsApp number"><button class="btn ok" data-wa="' + b.id + '" style="white-space:nowrap">WhatsApp bill</button></div>' : '') + UI.receipt(b, S));
+      '<button class="btn line" data-print="' + b.id + '">🖨 Print</button>' + (b.status === 'unpaid' ? '<button class="btn line danger" data-cancel="' + b.id + '">Cancel bill</button>' : '') + '</div>' + UI.receipt(b, S));
   }
 
   // ---------------- menu ----------------
@@ -478,7 +477,6 @@
       return;
     }
     if (d.pay) { b.disabled = true; return DB.payBill(d.b, d.pay).then(function () { billModal(d.b); UI.toast('Marked paid by ' + d.pay); }, fail); }
-    if (d.wa) return window.open(UI.waLink(document.getElementById('wa-phone').value, UI.billText(DB.bill(d.wa), S)), '_blank', 'noopener');
     if (d.print) return printHtml(UI.receipt(DB.bill(d.print), S));
     if (d.cancel) {
       if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Tap again to cancel'; return; }
