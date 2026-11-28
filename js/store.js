@@ -65,9 +65,9 @@
       settings: {
         name: 'Saffron Table', tagline: 'North Indian kitchen & tandoor', logo: '', color: '#b3261e', currency: '₹',
         address: '12 MG Road, Bhubaneswar 751001', phone: '+91 98765 43210', gstin: '21ABCDE1234F1Z5', fssai: '12345678901234',
-        gstRate: 5, upiId: 'saffrontable@upi', upiName: 'Saffron Table', tables: 12, kitchenPin: '1111', adminPin: '1234', billFooter: 'Thank you! Visit again.'
+        gstRate: 5, upiId: 'saffrontable@upi', upiName: 'Saffron Table', tables: 12, kitchenPin: '1111', adminPin: '1234', managerPin: '5555', cashierPin: '7777', billFooter: 'Thank you! Visit again.'
       },
-      items: items, orders: [], bills: [], feedback: [], calls: [], expenses: [], staff: [], attendance: [], billCounter: 0, sample: true
+      items: items, orders: [], bills: [], feedback: [], calls: [], expenses: [], staff: [], attendance: [], stock: [], stockLog: [], billCounter: 0, sample: true
     };
     var now = Date.now(), byName = {};
     items.forEach(function (i) { byName[i.name] = i; });
@@ -75,7 +75,7 @@
       var created = now - minsAgo * 6e4;
       var ls = lines.map(function (l) { var it = byName[l[0]]; return { id: it.id, name: it.name, price: it.price, qty: l[1], veg: it.veg, prep: it.prep }; });
       var o = { id: uid(), number: 0, table: String(table), name: '', note: '', items: ls, subtotal: ls.reduce(function (s, l) { return s + l.price * l.qty; }, 0),
-                status: status, prep_minutes: 15, created_at: iso(created), accepted_at: iso(created + 6e4), eta: iso(created + 16 * 6e4),
+                status: status, stock_done: true, prep_minutes: 15, created_at: iso(created), accepted_at: iso(created + 6e4), eta: iso(created + 16 * 6e4),
                 ready_at: status === 'preparing' ? null : iso(created + 15 * 6e4), served_at: status === 'served' ? iso(created + 17 * 6e4) : null, bill_id: null, sample: true };
       if (status === 'preparing') { o.accepted_at = iso(now - 4 * 6e4); o.eta = iso(now + 11 * 6e4); }
       d.orders.push(o); return o;
@@ -135,6 +135,20 @@
       });
     }
     d.staff.slice(0, 3).forEach(function (st) { d.attendance.push({ id: uid(), staff_id: st.id, day: dayKey(now), status: 'present', at: iso(now), sample: true }); });
+    // ---- stock and recipes (amount per plate, in the stock item's unit)
+    var SK = [['Milk (Doodh)', 'L', 3, 5, 15], ['Paneer', 'kg', 2.2, 1, 4], ['Chicken', 'kg', 6.5, 2, 10], ['Basmati rice', 'kg', 14, 5, 25], ['Maida / Atta', 'kg', 9, 3, 15],
+      ['Butter', 'kg', 1.8, 0.5, 3], ['Coffee powder', 'kg', 1.4, 0.3, 2], ['Onion', 'kg', 7, 3, 10], ['Curd (Dahi)', 'kg', 1.2, 1.5, 5], ['Mutton', 'kg', 3.5, 1.5, 6]];
+    var sid = {};
+    d.stock = SK.map(function (r) { var x = { id: uid(), name: r[0], unit: r[1], qty: r[2], low_at: r[3], full_at: r[4], updated_at: iso(now - 36e5), sample: true }; sid[r[0]] = x.id; return x; });
+    var REC = { 'Paneer Tikka': [['Paneer', 0.15], ['Onion', 0.05], ['Curd (Dahi)', 0.03]], 'Paneer Butter Masala': [['Paneer', 0.15], ['Butter', 0.03], ['Onion', 0.05]],
+      'Butter Chicken': [['Chicken', 0.25], ['Butter', 0.04]], 'Chicken 65': [['Chicken', 0.2]], 'Chicken Dum Biryani': [['Chicken', 0.2], ['Basmati rice', 0.15], ['Onion', 0.05]],
+      'Mutton Rogan Josh': [['Mutton', 0.25], ['Onion', 0.06]], 'Veg Biryani': [['Basmati rice', 0.15]], 'Jeera Rice': [['Basmati rice', 0.12]], 'Dal Makhani': [['Butter', 0.02]],
+      'Butter Naan': [['Maida / Atta', 0.08], ['Butter', 0.01]], 'Garlic Naan': [['Maida / Atta', 0.08]], 'Tandoori Roti': [['Maida / Atta', 0.07]],
+      'Masala Chai': [['Milk (Doodh)', 0.1]], 'Cold Coffee': [['Milk (Doodh)', 0.25], ['Coffee powder', 0.01]], 'Sweet Lassi': [['Curd (Dahi)', 0.2]], 'Rasmalai (2 pc)': [['Milk (Doodh)', 0.1]] };
+    items.forEach(function (it) { it.recipe = (REC[it.name] || []).map(function (r) { return { s: sid[r[0]], q: r[1] }; }); });
+    d.stockLog = [
+      ['Chicken', 5, 'buy', 'Fresh Meat Shop', 26], ['Milk (Doodh)', 10, 'buy', 'Sharma Dairy', 25], ['Paneer', 2, 'buy', 'Sharma Dairy', 25], ['Milk (Doodh)', -1, 'use', 'Spilled', 5], ['Basmati rice', 10, 'buy', 'Wholesale market', 50]
+    ].map(function (r) { var x = d.stock.find(function (k) { return k.name === r[0]; }); return { id: uid(), stock_id: x.id, change: r[1], qty_after: x.qty, kind: r[2], note: r[3], at: iso(now - r[4] * 36e5), sample: true }; });
     d.feedback = [
       { id: uid(), order_id: '', table: '2', food: 5, service: 5, comment: 'Dal makhani was excellent. Fast service!', created_at: iso(now - 140 * 6e4), sample: true },
       { id: uid(), order_id: '', table: '7', food: 4, service: 5, comment: 'Biryani was good, a bit less spicy would be nice.', created_at: iso(now - 100 * 6e4), sample: true },
@@ -164,12 +178,27 @@
     return b;
   }
 
+  // Takes an order's ingredients from stock once, using each dish's recipe (demo mode).
+  function takeStock(d, o) {
+    o.stock_done = true;
+    o.items.forEach(function (l) {
+      var it = d.items.find(function (i) { return i.id === l.id; });
+      ((it && it.recipe) || []).forEach(function (r) {
+        var k = d.stock.find(function (x) { return x.id === r.s; }); if (!k) return;
+        var amt = Math.round(r.q * l.qty * 1000) / 1000;
+        k.qty = Math.round((k.qty - amt) * 1000) / 1000; k.updated_at = iso();
+        d.stockLog.push({ id: uid(), stock_id: k.id, change: -amt, qty_after: k.qty, kind: 'sale', note: 'Order #' + o.number + ' · ' + l.qty + ' × ' + l.name, at: iso() });
+      });
+    });
+    if (d.stockLog.length > 400) d.stockLog = d.stockLog.slice(-300);
+  }
   var demoDb = null;
   function ddb() {
     if (demoDb) return demoDb;
     try { demoDb = JSON.parse(localStorage.getItem(KEY)); } catch (e) { demoDb = null; }
     if (!demoDb || !demoDb.settings) { demoDb = seed(); dsave(true); }
-    ['expenses', 'staff', 'attendance'].forEach(function (k) { if (!demoDb[k]) demoDb[k] = []; });
+    ['expenses', 'staff', 'attendance', 'stock', 'stockLog'].forEach(function (k) { if (!demoDb[k]) demoDb[k] = []; });
+    if (demoDb.settings.managerPin === undefined) { demoDb.settings.managerPin = '5555'; demoDb.settings.cashierPin = '7777'; }
     return demoDb;
   }
   function dsave(quiet) {
@@ -180,7 +209,7 @@
   if (!LIVE) window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === null) { demoDb = null; emit(); } });
 
   // =================================================================== LIVE DATA (Supabase)
-  var live = { settings: null, items: [], orders: [], bills: [], feedback: [], calls: [], expenses: [], staff: [], attendance: [], fb: {}, sv: 0, mv: 0 };
+  var live = { settings: null, items: [], orders: [], bills: [], feedback: [], calls: [], expenses: [], staff: [], attendance: [], stock: [], stockLog: [], recipes: {}, role: '', fb: {}, sv: 0, mv: 0 };
   var track = [], pollT = null, lastSig = '', online = true;
 
   function rpc(fn, args) {
@@ -211,7 +240,8 @@
   function norm(o) { if (o && o.table_no != null) o.table = o.table_no; return o; }
   function normS(s) {
     return { name: s.name, tagline: s.tagline, logo: s.logo, color: s.color, currency: s.currency, address: s.address, phone: s.phone,
-             gstin: s.gstin, fssai: s.fssai, gstRate: Number(s.gst_rate), upiId: s.upi_id, upiName: s.upi_name, billFooter: s.bill_footer, tables: s.tables };
+             gstin: s.gstin, fssai: s.fssai, gstRate: Number(s.gst_rate), upiId: s.upi_id, upiName: s.upi_name, billFooter: s.bill_footer, tables: s.tables,
+             hasManager: !!s.has_manager, hasCashier: !!s.has_cashier };
   }
   function upsert(list, rows) {
     var by = {}; list.forEach(function (x, i) { by[x.id] = i; });
@@ -219,7 +249,7 @@
     return list;
   }
   function changed() {
-    var sig = JSON.stringify([live.settings, live.mv, live.orders, live.bills, live.feedback.length, live.feedback[0] && live.feedback[0].id, live.calls, live.fb, live.expenses, live.staff, live.attendance]);
+    var sig = JSON.stringify([live.settings, live.mv, live.orders, live.bills, live.feedback.length, live.feedback[0] && live.feedback[0].id, live.calls, live.fb, live.expenses, live.staff, live.attendance, live.stock, live.stockLog, live.recipes, live.role]);
     if (sig !== lastSig) { lastSig = sig; emit(); }
   }
   function loadSettings() { return rpc('qm_public').then(function (s) { live.settings = normS(s); live.sv = s.settings_version; live.mv0 = s.menu_version; offset = Date.parse(s.now) - Date.now(); }); }
@@ -249,6 +279,8 @@
         live.feedback.sort(function (a, b) { return Date.parse(b.created_at) - Date.parse(a.created_at); });
         live.calls = (d.calls || []).map(norm);
         upsert(live.expenses, d.expenses); live.staff = d.staff || []; upsert(live.attendance, d.attendance);
+        live.stock = d.stock || []; live.stockLog = d.stock_log || []; live.recipes = d.recipes || {};
+        if (d.role && d.role !== live.role) { live.role = d.role; pinStore('who', d.role); }
         return versions(d);
       });
     } else return Promise.resolve();
@@ -271,8 +303,18 @@
     onChange: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (x) { return x !== fn; }); }; },
     now: function () { return Date.now() + offset; },
     dayStart: dayStart,
-    settings: function () { var s = clone(C().settings) || {}; delete s.kitchenPin; delete s.adminPin; return s; },
-    menu: function () { return clone(C().items).sort(function (a, b) { return a.sort - b.sort || (a.name < b.name ? -1 : 1); }); },
+    settings: function () {
+      var s = clone(C().settings) || {};
+      if (!LIVE) { s.hasManager = !!s.managerPin; s.hasCashier = !!s.cashierPin; }
+      delete s.kitchenPin; delete s.adminPin; delete s.managerPin; delete s.cashierPin; return s;
+    },
+    // who signed in on the admin page: 'owner' | 'manager' | 'cashier'
+    who: function () { return (LIVE && live.role) || pinStore('who') || 'owner'; },
+    can: function (what) { var w = DB.who(); return what === 'billing' ? true : what === 'manage' ? w !== 'cashier' : w === 'owner'; },
+    menu: function () {
+      var list = clone(C().items);
+      if (LIVE) list.forEach(function (i) { i.recipe = live.recipes[i.id] || []; });
+      return list.sort(function (a, b) { return a.sort - b.sort || (a.name < b.name ? -1 : 1); }); },
     categories: function () { var c = []; DB.menu().forEach(function (i) { if (c.indexOf(i.category) < 0) c.push(i.category); }); return c; },
     order: function (id) { return clone(C().orders.find(function (o) { return o.id === id; }) || null); },
     orders: function (sinceMs) { return clone(C().orders.filter(function (o) { return Date.parse(o.created_at) >= (sinceMs || 0); })); },
@@ -287,6 +329,8 @@
     dayKey: dayKey,
     // days are 'YYYY-MM-DD' strings, both ends included
     expenses: function (from, to) { return clone(C().expenses.filter(function (e) { return e.day >= from && e.day <= to; })).sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : Date.parse(a.created_at) - Date.parse(b.created_at); }); },
+    stock: function () { return clone(C().stock).sort(function (a, b) { return a.name.localeCompare(b.name); }); },
+    stockLog: function () { return clone(C().stockLog).sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); }).slice(0, 80); },
     staff: function (all) { return clone(C().staff.filter(function (x) { return all || x.active; })); },
     attendance: function (from, to) { return clone(C().attendance.filter(function (a) { return a.day >= from && a.day <= (to || from); })); },
     // Bills, expenses and attendance for any period (also older months), for reports.
@@ -317,13 +361,15 @@
       p = String(p || '').trim();
       if (!LIVE) return promise(function () {
         var s = ddb().settings;
-        if (p !== String(s.adminPin) && !(r !== 'admin' && p === String(s.kitchenPin))) fail('Wrong PIN.');
-        pinStore(r, p);
+        var w = p === String(s.adminPin) ? 'owner' : s.managerPin && p === String(s.managerPin) ? 'manager' : s.cashierPin && p === String(s.cashierPin) ? 'cashier' : p === String(s.kitchenPin) ? 'kitchen' : '';
+        if (!w) fail('Wrong PIN.');
+        if (r === 'admin' && w === 'kitchen') fail('This is the kitchen PIN. Use it on the kitchen or waiter page.');
+        pinStore(r, p); if (r === 'admin') pinStore('who', w);
       });
-      return rpc('qm_check', { p_role: r === 'admin' ? 'admin' : 'kitchen', p_pin: p }).then(function () { pinStore(r, p); pin = p; });
+      return rpc('qm_check', { p_role: r === 'admin' ? 'admin' : 'kitchen', p_pin: p }).then(function (x) { pinStore(r, p); pin = p; if (r === 'admin') { live.role = x.role; pinStore('who', x.role); } });
     },
     restore: function (r) { var p = pinStore(r); return p ? DB.login(r, p).then(function () { return true; }, function () { pinStore(r, null); return false; }) : Promise.resolve(false); },
-    logout: function (r) { pinStore(r, null); pin = ''; },
+    logout: function (r) { pinStore(r, null); if (r === 'admin') pinStore('who', null); pin = ''; },
 
     // ------------------------------------------------------------- guest actions
     placeOrder: function (table, cart, note, name) {
@@ -344,7 +390,7 @@
         var t0 = dayStart();
         var num = d.orders.filter(function (o) { return Date.parse(o.created_at) >= t0; }).reduce(function (m, o) { return Math.max(m, o.number); }, 0) + 1;
         var o = { id: uid(), number: num, table: table, name: String(name || '').slice(0, 40), note: String(note || '').slice(0, 300), items: lines, subtotal: r2(sub),
-                  status: 'placed', prep_minutes: null, created_at: iso(), accepted_at: null, eta: null, ready_at: null, served_at: null, bill_id: null };
+                  status: 'placed', stock_done: false, prep_minutes: null, created_at: iso(), accepted_at: null, eta: null, ready_at: null, served_at: null, bill_id: null };
         d.orders.push(o);
         var cut = Date.now() - 30 * 864e5;
         d.orders = d.orders.filter(function (x) { return Date.parse(x.created_at) > cut; });
@@ -389,6 +435,7 @@
           if (o.status === 'served') { o.status = 'ready'; o.served_at = null; }
           else if (o.status === 'ready') { o.status = 'preparing'; o.ready_at = null; if (!o.eta || Date.parse(o.eta) < now) o.eta = iso(now + 5 * 6e4); }
         } else fail('Unknown action.');
+        if (!o.stock_done && ['preparing', 'ready', 'served'].indexOf(o.status) >= 0) takeStock(ddb(), o);
         dsave(); return clone(o);
       });
     },
@@ -409,18 +456,23 @@
         ['name', 'tagline', 'address', 'phone', 'gstin', 'fssai', 'upiId', 'upiName', 'billFooter', 'currency', 'color', 'logo'].forEach(function (k) { if (f[k] != null) s[k] = String(f[k]).slice(0, k === 'logo' ? 400000 : 160); });
         if (f.gstRate != null && f.gstRate !== '') s.gstRate = Math.max(0, Math.min(28, Number(f.gstRate) || 0));
         if (f.tables != null && f.tables !== '') s.tables = Math.max(1, Math.min(200, f.tables | 0));
+        var K = ['adminPin', 'managerPin', 'cashierPin', 'kitchenPin'], fin = K.map(function (k) { var v = f[k] ? String(f[k]) : ''; return v === 'off' ? '' : v || String(s[k] || ''); });
+        fin.forEach(function (v, i) { if (v && fin.indexOf(v) !== i) fail('Every login needs a different PIN.'); });
         if (f.kitchenPin) s.kitchenPin = String(f.kitchenPin);
+        if (f.managerPin) s.managerPin = f.managerPin === 'off' ? '' : String(f.managerPin);
+        if (f.cashierPin) s.cashierPin = f.cashierPin === 'off' ? '' : String(f.cashierPin);
         if (f.adminPin) { s.adminPin = String(f.adminPin); pinStore(role, s.adminPin); }
         dsave(); return DB.settings();
       });
     },
     saveItem: function (it) {
-      if (LIVE) return rpc('qm_save_item', { p_pin: pin, p_item: it }).then(function (x) { upsert(live.items, [x]); live.mv++; changed(); return clone(x); });
+      if (LIVE) return rpc('qm_save_item', { p_pin: pin, p_item: it }).then(function (x) { live.recipes[x.id] = x.recipe || []; delete x.recipe; upsert(live.items, [x]); live.mv++; changed(); return clone(x); });
       return promise(function () {
         var d = ddb(), ex = it.id && d.items.find(function (i) { return i.id === it.id; });
         var c = { name: String(it.name || '').trim().slice(0, 80), description: String(it.description || '').trim().slice(0, 300), category: String(it.category || '').trim().slice(0, 40) || 'Menu',
                   price: Math.max(0, r2(it.price)), veg: !!it.veg, bestseller: !!it.bestseller, prep: Math.max(1, Math.min(120, it.prep | 0 || 10)),
                   emoji: String(it.emoji || '').slice(0, 8), photo: it.photo || '', available: it.available !== false };
+        if (it.recipe) c.recipe = it.recipe.filter(function (r) { return r.q > 0 && d.stock.some(function (k) { return k.id === r.s; }); }).slice(0, 20).map(function (r) { return { s: r.s, q: Math.round(r.q * 1000) / 1000 }; });
         if (!c.name) fail('Please give the dish a name.');
         if (it.price === '' || it.price == null || !(Number(it.price) >= 0)) fail('Please enter a price.');
         if (ex) Object.assign(ex, c);
@@ -525,6 +577,41 @@
         dsave();
       });
     },
+    // ------------------------------------------------------------- stock (owner or manager)
+    saveStock: function (x) {
+      if (LIVE) return rpc('qm_save_stock', { p_pin: pin, p_data: x }).then(function (k) { upsert(live.stock, [k]); changed(); return clone(k); });
+      return promise(function () {
+        var d = ddb(), name = String(x.name || '').trim().slice(0, 60);
+        if (!name) fail('Please enter the name.');
+        var c = { name: name, unit: String(x.unit || '').trim().slice(0, 10) || 'pcs', low_at: Math.max(0, Number(x.low_at) || 0) };
+        var ex = x.id && d.stock.find(function (k) { return k.id === x.id; });
+        if (ex) Object.assign(ex, c);
+        else {
+          var q = Number(x.qty) || 0;
+          ex = Object.assign({ id: uid(), qty: q, full_at: Math.max(0, q), updated_at: iso() }, c); d.stock.push(ex);
+          if (q) d.stockLog.push({ id: uid(), stock_id: ex.id, change: q, qty_after: q, kind: 'new', note: 'Opening stock', at: iso() });
+        }
+        dsave(); return clone(ex);
+      });
+    },
+    // kind: 'buy' (add) | 'use' (used or wasted) | 'count' (set to the counted amount)
+    moveStock: function (id, kind, amount, note) {
+      if (LIVE) return rpc('qm_stock_move', { p_pin: pin, p_id: id, p_kind: kind, p_amount: Number(amount) || 0, p_note: note || '' }).then(function (k) { upsert(live.stock, [k]); return poll(); }).then(function () { changed(); });
+      return promise(function () {
+        var d = ddb(), k = d.stock.find(function (x) { return x.id === id; }), a = Math.round((Number(amount) || 0) * 1000) / 1000;
+        if (!k) fail('Stock item not found.');
+        if (!(a >= 0)) fail('Please check the amount.');
+        var ch = kind === 'buy' ? a : kind === 'use' ? -a : a - k.qty;
+        k.qty = Math.round((k.qty + ch) * 1000) / 1000; k.updated_at = iso();
+        if (kind === 'buy') k.full_at = Math.max(k.full_at, k.qty); else if (kind === 'count') k.full_at = Math.max(k.qty, k.full_at);
+        d.stockLog.push({ id: uid(), stock_id: id, change: ch, qty_after: k.qty, kind: kind, note: String(note || '').trim().slice(0, 120), at: iso() });
+        dsave(); return clone(k);
+      });
+    },
+    deleteStock: function (id) {
+      if (LIVE) return rpc('qm_delete_stock', { p_pin: pin, p_id: id }).then(function () { live.stock = live.stock.filter(function (k) { return k.id !== id; }); changed(); });
+      return promise(function () { var d = ddb(); d.stock = d.stock.filter(function (k) { return k.id !== id; }); dsave(); });
+    },
     // demo only
     clearSample: function () {
       return promise(function () {
@@ -532,7 +619,7 @@
         var d = ddb();
         d.orders = d.orders.filter(function (o) { return !o.sample; }); d.bills = d.bills.filter(function (b) { return !b.sample; });
         d.feedback = d.feedback.filter(function (f) { return !f.sample; });
-        ['expenses', 'staff', 'attendance'].forEach(function (k) { d[k] = d[k].filter(function (x) { return !x.sample; }); });
+        ['expenses', 'staff', 'attendance', 'stockLog'].forEach(function (k) { d[k] = d[k].filter(function (x) { return !x.sample; }); });
         d.billCounter = d.bills.reduce(function (m, b) { return Math.max(m, b.number); }, 0);
         d.sample = false; dsave();
       });

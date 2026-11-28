@@ -15,7 +15,7 @@ Do this **with the owner sitting next to you**, because the accounts are created
 - [ ] UPI ID for payments (e.g. `name@okicici`), check it in their UPI app
 - [ ] Number of tables
 - [ ] Menu: dish names, prices, categories, veg / non-veg, cooking time. Take dish photos with your phone
-- [ ] Two PINs, 4 to 8 digits, different from each other: one for the **kitchen**, one for the **owner (admin)**
+- [ ] PINs, 4 to 8 digits, all different: **owner**, **kitchen** (also used by waiters), and if they want, **manager** and **cashier**
 
 ---
 
@@ -73,9 +73,11 @@ Later, to update the website (for example a new version of this app), drag the f
 
 Open `https://<their-site>/admin.html` and sign in with the **owner PIN**.
 
-1. **Settings:** logo, brand colour, tagline, address, phone, GSTIN, FSSAI, GST %, UPI ID, bill message. Click **Save settings**.
+1. **Settings:** logo, brand colour, tagline, address, phone, GSTIN, FSSAI, GST %, UPI ID, bill message. Under **Logins (PINs)** set a manager and cashier PIN if they need them. Click **Save settings**.
 2. **Menu:** click **+ Add dish** for every dish: name, price, category, cooking time, veg, photo, description. Use the ↑ ↓ buttons to change the order.
-3. **QR codes:** set the number of tables, click **Update**, then **🖨 Print all**.
+3. **Stock (optional):** add the main items (milk, paneer, rice, chicken…) with the amount in stock and a "warn me below" level. Then in **Menu → ✏️ → Uses from stock**, set how much each plate uses. Stock goes down by itself when the kitchen accepts an order.
+4. **Staff:** add each person for attendance.
+5. **QR codes:** set the number of tables, click **Update**, then **🖨 Print all**.
 
 ## Step 5: Test before the guests come
 
@@ -104,6 +106,8 @@ Use three devices: your phone (guest), the chef's phone, and the owner's phone o
 - **Chef:** New order beeps → tap minutes → **Accept**. When cooked → **Food ready**. Use **+5 min** if it takes longer. **Reject** only if a dish has run out (the guest is told to ask a waiter).
 - **Waiters:** **Ready** tab → serve → **Served to table**. Purple boxes at the top are waiter / water / bill requests, so tap **Done** after helping.
 - **Waiters:** open `/waiter.html` on their phone (kitchen PIN), add it to the home screen. Tap the table number → add dishes → **Review** → **Send to kitchen**. A beep means food is ready: **Ready** tab → **Served to table**.
+- **Manager:** when goods arrive, **Stock → Update → Bought** (and the amount paid, which also goes into Expenses). Once a week, **Counted** to correct the numbers.
+- **Cashier:** signs in with the cashier PIN and only sees **Tables** and **Bills**.
 - **Owner / manager:** **Dashboard** shows today's sales, expenses and profit. Add every payment in **Expenses** (+ Entry). Mark staff in **Staff** each morning. At month end open **Monthly report** and download the Excel files for the accountant.
 - **Owner:** **Tables** shows every table; tap a table → **Generate bill** → mark **Paid by UPI / Cash / Card**. Switch a dish off in **Menu** when it runs out. See **Reports** and **Feedback** at the end of the day.
 

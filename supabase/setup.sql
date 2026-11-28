@@ -12,8 +12,9 @@
 -- The website can only call the functions below:
 --   * guests (no login): read the menu, place an order (prices always come from the database),
 --     read their own orders by their secret id, call a waiter, give feedback for their order
---   * kitchen and admin screens: need their PIN. After 10 wrong PINs in 15 minutes, PIN sign-in is
---     paused for 15 minutes.
+--   * staff screens need a PIN. Each PIN is a login: owner (everything), manager (orders, bills,
+--     stock, staff, expenses), cashier (tables and bills), kitchen (kitchen and waiter pages).
+--     After 10 wrong PINs in 15 minutes, PIN sign-in is paused for 15 minutes.
 
 create extension if not exists pgcrypto with schema extensions;
 
@@ -120,6 +121,35 @@ create table if not exists public.qm_calls (
 
 create table if not exists public.qm_pin_fails (at timestamptz not null default now());
 
+-- columns added in later versions (safe to run again)
+alter table public.qm_settings add column if not exists manager_pin_hash text not null default '';
+alter table public.qm_settings add column if not exists cashier_pin_hash text not null default '';
+alter table public.qm_items add column if not exists recipe jsonb not null default '[]'::jsonb;
+-- orders that existed before stock tracking count as already taken from stock
+alter table public.qm_orders add column if not exists stock_done boolean not null default true;
+alter table public.qm_orders alter column stock_done set default false;
+
+create table if not exists public.qm_stock (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 1 and 60),
+  unit text not null default 'pcs' check (char_length(unit) between 1 and 10),
+  qty numeric(12,3) not null default 0,
+  low_at numeric(12,3) not null default 0 check (low_at >= 0),
+  full_at numeric(12,3) not null default 0 check (full_at >= 0),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.qm_stock_log (
+  id uuid primary key default gen_random_uuid(),
+  stock_id uuid not null references public.qm_stock(id) on delete cascade,
+  change numeric(12,3) not null,
+  qty_after numeric(12,3) not null,
+  kind text not null check (kind in ('buy','use','count','sale','new')),
+  note text not null default '' check (char_length(note) <= 120),
+  at timestamptz not null default now()
+);
+create index if not exists qm_stock_log_at on public.qm_stock_log (at desc);
+
 create table if not exists public.qm_expenses (
   id uuid primary key default gen_random_uuid(),
   day date not null,
@@ -160,32 +190,61 @@ alter table public.qm_pin_fails enable row level security;
 alter table public.qm_expenses enable row level security;
 alter table public.qm_staff enable row level security;
 alter table public.qm_attendance enable row level security;
+alter table public.qm_stock enable row level security;
+alter table public.qm_stock_log enable row level security;
+revoke all on public.qm_stock, public.qm_stock_log from anon, authenticated;
 revoke all on public.qm_settings, public.qm_items, public.qm_orders, public.qm_bills,
   public.qm_feedback, public.qm_calls, public.qm_pin_fails,
   public.qm_expenses, public.qm_staff, public.qm_attendance from anon, authenticated;
 
 -- ---------------------------------------------------------------- helpers (not callable from the website)
--- Returns null when the PIN is right, otherwise an error message. It never raises an error,
+-- Which login a PIN belongs to: 'owner', 'manager', 'cashier' or 'kitchen'; or '!wrong', '!locked', '!setup'.
+-- A wrong PIN is recorded; after 10 in 15 minutes every PIN is refused for a while.
+create or replace function public.qm_pin_who(p_pin text)
+returns text language plpgsql security definer set search_path = '' as $$
+declare s public.qm_settings; p text := coalesce(p_pin, '');
+begin
+  select * into s from public.qm_settings where id = 1;
+  if not found then return '!setup'; end if;
+  if (select count(*) from public.qm_pin_fails where at > now() - interval '15 minutes') >= 10 then return '!locked'; end if;
+  if p <> '' then
+    if s.admin_pin_hash = extensions.crypt(p, s.admin_pin_hash) then return 'owner'; end if;
+    if s.manager_pin_hash <> '' and s.manager_pin_hash = extensions.crypt(p, s.manager_pin_hash) then return 'manager'; end if;
+    if s.cashier_pin_hash <> '' and s.cashier_pin_hash = extensions.crypt(p, s.cashier_pin_hash) then return 'cashier'; end if;
+    if s.kitchen_pin_hash = extensions.crypt(p, s.kitchen_pin_hash) then return 'kitchen'; end if;
+  end if;
+  insert into public.qm_pin_fails default values;
+  delete from public.qm_pin_fails where at < now() - interval '1 day';
+  return '!wrong';
+end $$;
+
+-- Does login w have permission p_need?  kitchen: any login · billing: owner, manager, cashier ·
+-- manage: owner, manager · admin: owner only.
+create or replace function public.qm_can(w text, p_need text)
+returns boolean language sql immutable set search_path = '' as $$
+  select case p_need when 'kitchen' then w in ('owner','manager','cashier','kitchen')
+                     when 'billing' then w in ('owner','manager','cashier')
+                     when 'manage' then w in ('owner','manager')
+                     else w = 'owner' end;
+$$;
+
+-- Returns null when the PIN may do p_role (kitchen, billing, manage or admin), otherwise an error message. It never raises an error,
 -- so a wrong attempt stays recorded.
 create or replace function public.qm_pin_error(p_role text, p_pin text)
 returns text language plpgsql security definer set search_path = '' as $$
-declare s public.qm_settings; fails int; ok boolean;
+declare w text := public.qm_pin_who(p_pin);
 begin
-  select * into s from public.qm_settings where id = 1;
-  if not found then return 'The restaurant is not set up yet.'; end if;
-  select count(*) into fails from public.qm_pin_fails where at > now() - interval '15 minutes';
-  if fails >= 10 then return 'Too many wrong PINs. Please wait 15 minutes.'; end if;
-  ok := s.admin_pin_hash = extensions.crypt(coalesce(p_pin, ''), s.admin_pin_hash)
-        or (p_role = 'kitchen' and s.kitchen_pin_hash = extensions.crypt(coalesce(p_pin, ''), s.kitchen_pin_hash));
-  if ok then return null; end if;
-  insert into public.qm_pin_fails default values;
-  delete from public.qm_pin_fails where at < now() - interval '1 day';
-  return 'Wrong PIN.';
+  if w = '!setup' then return 'The restaurant is not set up yet.'; end if;
+  if w = '!locked' then return 'Too many wrong PINs. Please wait 15 minutes.'; end if;
+  if w = '!wrong' then return 'Wrong PIN.'; end if;
+  if public.qm_can(w, p_role) then return null; end if;
+  return 'Your login cannot do this. Please ask the owner.';
 end $$;
 
 create or replace function public.qm_settings_json()
 returns jsonb language sql stable security definer set search_path = '' as $$
-  select to_jsonb(s) - 'kitchen_pin_hash' - 'admin_pin_hash' - 'bill_counter' - 'id' || jsonb_build_object('now', now())
+  select to_jsonb(s) - 'kitchen_pin_hash' - 'admin_pin_hash' - 'manager_pin_hash' - 'cashier_pin_hash' - 'bill_counter' - 'id'
+         || jsonb_build_object('now', now(), 'has_manager', s.manager_pin_hash <> '', 'has_cashier', s.cashier_pin_hash <> '')
   from public.qm_settings s where id = 1;
 $$;
 
@@ -202,7 +261,7 @@ $$;
 
 create or replace function public.qm_menu()
 returns jsonb language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(to_jsonb(i) order by i.sort, i.name), '[]'::jsonb) from public.qm_items i;
+  select coalesce(jsonb_agg(to_jsonb(i) - 'recipe' order by i.sort, i.name), '[]'::jsonb) from public.qm_items i;
 $$;
 
 create or replace function public.qm_place_order(p_table text, p_items jsonb, p_note text, p_name text)
@@ -284,12 +343,18 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- kitchen functions (kitchen or admin PIN)
+-- p_role: 'admin' (the admin page: owner, manager or cashier) or 'kitchen' (kitchen and waiter pages: any login).
 create or replace function public.qm_check(p_role text, p_pin text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare err text := public.qm_pin_error(p_role, p_pin);
+declare w text := public.qm_pin_who(p_pin);
 begin
-  if err is not null then return jsonb_build_object('error', err); end if;
-  return jsonb_build_object('ok', true);
+  if w = '!setup' then return jsonb_build_object('error', 'The restaurant is not set up yet.'); end if;
+  if w = '!locked' then return jsonb_build_object('error', 'Too many wrong PINs. Please wait 15 minutes.'); end if;
+  if w = '!wrong' then return jsonb_build_object('error', 'Wrong PIN.'); end if;
+  if not public.qm_can(w, case when p_role = 'admin' then 'billing' else 'kitchen' end) then
+    return jsonb_build_object('error', 'This is the kitchen PIN. Use it on the kitchen or waiter page.');
+  end if;
+  return jsonb_build_object('ok', true, 'role', w);
 end $$;
 
 create or replace function public.qm_kitchen(p_pin text)
@@ -300,6 +365,31 @@ begin
   return public.qm_versions() || jsonb_build_object(
     'orders', coalesce((select jsonb_agg(to_jsonb(o) order by o.created_at) from public.qm_orders o where o.created_at > now() - interval '18 hours'), '[]'::jsonb),
     'calls', coalesce((select jsonb_agg(to_jsonb(c) order by c.created_at) from public.qm_calls c where not c.done), '[]'::jsonb));
+end $$;
+
+-- Takes the ingredients of an order from stock once, using each dish's recipe (amount per plate).
+create or replace function public.qm_take_stock(p_order uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare o public.qm_orders; l jsonb; r jsonb; rec jsonb; amt numeric; st public.qm_stock;
+begin
+  select * into o from public.qm_orders where id = p_order for update;
+  if not found or o.stock_done then return; end if;
+  for l in select * from jsonb_array_elements(o.items) loop
+    select recipe into rec from public.qm_items where id::text = l->>'id';
+    if rec is null or jsonb_typeof(rec) <> 'array' then continue; end if;
+    for r in select * from jsonb_array_elements(rec) loop
+      begin
+        amt := round((r->>'q')::numeric * (l->>'qty')::int, 3);
+        update public.qm_stock set qty = qty - amt, updated_at = now() where id = (r->>'s')::uuid returning * into st;
+        if found and amt <> 0 then
+          insert into public.qm_stock_log (stock_id, change, qty_after, kind, note)
+          values (st.id, -amt, st.qty, 'sale', left('Order #' || o.number || ' · ' || (l->>'qty') || ' × ' || (l->>'name'), 120));
+        end if;
+      exception when invalid_text_representation or numeric_value_out_of_range then null;
+      end;
+    end loop;
+  end loop;
+  update public.qm_orders set stock_done = true where id = p_order;
 end $$;
 
 create or replace function public.qm_update_order(p_pin text, p_id uuid, p_action text, p_minutes int)
@@ -332,6 +422,10 @@ begin
   else
     return jsonb_build_object('error', 'Unknown action.');
   end if;
+  if not o.stock_done and o.status in ('preparing', 'ready', 'served') then
+    perform public.qm_take_stock(o.id);
+    select * into o from public.qm_orders where id = o.id;
+  end if;
   return to_jsonb(o);
 end $$;
 
@@ -347,21 +441,48 @@ end $$;
 -- ---------------------------------------------------------------- admin functions (admin PIN)
 create or replace function public.qm_admin(p_pin text, p_since timestamptz)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare err text := public.qm_pin_error('admin', p_pin); since timestamptz := greatest(coalesce(p_since, now()), now() - interval '40 days');
-  tz text := coalesce((select tz from public.qm_settings where id = 1), 'Asia/Kolkata'); d0 date;
+declare w text := public.qm_pin_who(p_pin); since timestamptz := greatest(coalesce(p_since, now()), now() - interval '40 days');
+  tz text := coalesce((select tz from public.qm_settings where id = 1), 'Asia/Kolkata'); d0 date; mg boolean;
 begin
-  if err is not null then return jsonb_build_object('error', err); end if;
+  if w like '!%' or not public.qm_can(w, 'billing') then
+    return jsonb_build_object('error', case w when '!locked' then 'Too many wrong PINs. Please wait 15 minutes.' when '!setup' then 'The restaurant is not set up yet.' else 'Wrong PIN.' end);
+  end if;
+  mg := public.qm_can(w, 'manage');
   d0 := (since at time zone tz)::date - 1;
-  return public.qm_versions() || jsonb_build_object(
-    'expenses', coalesce((select jsonb_agg(to_jsonb(e) order by e.day, e.created_at) from public.qm_expenses e where e.day >= d0 or e.created_at >= since), '[]'::jsonb),
-    'staff', coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at) from public.qm_staff x), '[]'::jsonb),
-    'attendance', coalesce((select jsonb_agg(to_jsonb(a)) from public.qm_attendance a where a.day >= d0 or a.at >= since), '[]'::jsonb),
+  return public.qm_versions() || jsonb_build_object('role', w,
     'orders', coalesce((select jsonb_agg(to_jsonb(o) order by o.created_at) from public.qm_orders o where o.created_at >= since), '[]'::jsonb),
     'bills', coalesce((select jsonb_agg(to_jsonb(b) order by b.created_at) from public.qm_bills b
                         where b.created_at >= since or b.paid_at >= since or b.status = 'unpaid'), '[]'::jsonb),
+    'calls', coalesce((select jsonb_agg(to_jsonb(c) order by c.created_at) from public.qm_calls c where not c.done), '[]'::jsonb))
+  || case when not mg then '{}'::jsonb else jsonb_build_object(
     'feedback', coalesce((select jsonb_agg(to_jsonb(f) order by f.created_at desc) from
                           (select * from public.qm_feedback where created_at >= since order by created_at desc limit 1000) f), '[]'::jsonb),
-    'calls', coalesce((select jsonb_agg(to_jsonb(c) order by c.created_at) from public.qm_calls c where not c.done), '[]'::jsonb));
+    'expenses', coalesce((select jsonb_agg(to_jsonb(e) order by e.day, e.created_at) from public.qm_expenses e where e.day >= d0 or e.created_at >= since), '[]'::jsonb),
+    'staff', coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at) from public.qm_staff x), '[]'::jsonb),
+    'attendance', coalesce((select jsonb_agg(to_jsonb(a)) from public.qm_attendance a where a.day >= d0 or a.at >= since), '[]'::jsonb),
+    'stock', coalesce((select jsonb_agg(to_jsonb(k) order by k.name) from public.qm_stock k), '[]'::jsonb),
+    'stock_log', coalesce((select jsonb_agg(to_jsonb(g) order by g.at desc) from (select * from public.qm_stock_log order by at desc limit 80) g), '[]'::jsonb),
+    'recipes', coalesce((select jsonb_object_agg(i.id, i.recipe) from public.qm_items i where i.recipe <> '[]'::jsonb), '{}'::jsonb)) end;
+end $$;
+
+-- True when two logins would end up with the same PIN (new PINs in d, the others unchanged).
+create or replace function public.qm_pins_clash(d jsonb)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare s public.qm_settings; k text[] := array['adminPin','managerPin','cashierPin','kitchenPin']; h text[]; i int; j int; a text; b text;
+begin
+  select * into s from public.qm_settings where id = 1;
+  h := array[s.admin_pin_hash, s.manager_pin_hash, s.cashier_pin_hash, s.kitchen_pin_hash];
+  for i in 1..4 loop
+    a := nullif(nullif(coalesce(d->>k[i], ''), ''), 'off');
+    for j in 1..4 loop
+      continue when i = j;
+      b := coalesce(d->>k[j], '');
+      if b = 'off' then continue; end if;
+      if a is not null and b <> '' and a = b then return true; end if;
+      if a is not null and b = '' and h[j] <> '' and h[j] = extensions.crypt(a, h[j]) then return true; end if;
+    end loop;
+  end loop;
+  return false;
 end $$;
 
 create or replace function public.qm_save_settings(p_pin text, p_data jsonb)
@@ -371,6 +492,9 @@ begin
   if err is not null then return jsonb_build_object('error', err); end if;
   if d ? 'kitchenPin' and coalesce(d->>'kitchenPin', '') <> '' and d->>'kitchenPin' !~ '^\d{4,8}$' then return jsonb_build_object('error', 'PINs must be 4 to 8 digits.'); end if;
   if d ? 'adminPin' and coalesce(d->>'adminPin', '') <> '' and d->>'adminPin' !~ '^\d{4,8}$' then return jsonb_build_object('error', 'PINs must be 4 to 8 digits.'); end if;
+  if coalesce(d->>'managerPin', '') not in ('', 'off') and d->>'managerPin' !~ '^\d{4,8}$' then return jsonb_build_object('error', 'PINs must be 4 to 8 digits.'); end if;
+  if coalesce(d->>'cashierPin', '') not in ('', 'off') and d->>'cashierPin' !~ '^\d{4,8}$' then return jsonb_build_object('error', 'PINs must be 4 to 8 digits.'); end if;
+  if public.qm_pins_clash(d) then return jsonb_build_object('error', 'Every login needs a different PIN.'); end if;
   update public.qm_settings set
     name = coalesce(nullif(btrim(left(d->>'name', 80)), ''), name),
     tagline = coalesce(left(d->>'tagline', 80), tagline),
@@ -388,11 +512,31 @@ begin
     tables = case when nullif(d->>'tables', '') is null then tables else greatest(1, least(200, (d->>'tables')::int)) end,
     kitchen_pin_hash = case when coalesce(d->>'kitchenPin', '') <> '' then extensions.crypt(d->>'kitchenPin', extensions.gen_salt('bf')) else kitchen_pin_hash end,
     admin_pin_hash = case when coalesce(d->>'adminPin', '') <> '' then extensions.crypt(d->>'adminPin', extensions.gen_salt('bf')) else admin_pin_hash end,
+    manager_pin_hash = case coalesce(d->>'managerPin', '') when '' then manager_pin_hash when 'off' then '' else extensions.crypt(d->>'managerPin', extensions.gen_salt('bf')) end,
+    cashier_pin_hash = case coalesce(d->>'cashierPin', '') when '' then cashier_pin_hash when 'off' then '' else extensions.crypt(d->>'cashierPin', extensions.gen_salt('bf')) end,
     settings_version = settings_version + 1
   where id = 1;
   return public.qm_settings_json();
 exception when invalid_text_representation then
   return jsonb_build_object('error', 'Please check the numbers you entered.');
+end $$;
+
+-- Keeps only valid recipe rows: [{"s": stock id, "q": amount per plate}], at most 20.
+create or replace function public.qm_clean_recipe(r jsonb)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare out jsonb := '[]'::jsonb; e jsonb; q numeric;
+begin
+  if r is null or jsonb_typeof(r) <> 'array' then return out; end if;
+  for e in select * from jsonb_array_elements(r) limit 20 loop
+    begin
+      q := round((e->>'q')::numeric, 3);
+      if q > 0 and q < 100000 and exists (select 1 from public.qm_stock where id = (e->>'s')::uuid) then
+        out := out || jsonb_build_object('s', e->>'s', 'q', q);
+      end if;
+    exception when others then null;
+    end;
+  end loop;
+  return out;
 end $$;
 
 create or replace function public.qm_save_item(p_pin text, p_item jsonb)
@@ -410,14 +554,15 @@ begin
       category = coalesce(nullif(btrim(left(d->>'category', 40)), ''), 'Menu'), price = round(pr, 2),
       veg = coalesce((d->>'veg')::boolean, true), bestseller = coalesce((d->>'bestseller')::boolean, false),
       available = coalesce((d->>'available')::boolean, true), prep = greatest(1, least(120, coalesce(nullif(d->>'prep', '')::int, 10))),
-      emoji = left(coalesce(d->>'emoji', ''), 8), photo = coalesce(d->>'photo', '')
+      emoji = left(coalesce(d->>'emoji', ''), 8), photo = coalesce(d->>'photo', ''),
+      recipe = case when d ? 'recipe' then public.qm_clean_recipe(d->'recipe') else recipe end
     where id = (d->>'id')::uuid returning * into it;
   else
-    insert into public.qm_items (name, description, category, price, veg, bestseller, available, prep, emoji, photo, sort)
+    insert into public.qm_items (name, description, category, price, veg, bestseller, available, prep, emoji, photo, sort, recipe)
     values (nm, left(btrim(coalesce(d->>'description', '')), 300), coalesce(nullif(btrim(left(d->>'category', 40)), ''), 'Menu'), round(pr, 2),
             coalesce((d->>'veg')::boolean, true), coalesce((d->>'bestseller')::boolean, false), coalesce((d->>'available')::boolean, true),
             greatest(1, least(120, coalesce(nullif(d->>'prep', '')::int, 10))), left(coalesce(d->>'emoji', ''), 8), coalesce(d->>'photo', ''),
-            coalesce((select max(sort) + 1 from public.qm_items), 0))
+            coalesce((select max(sort) + 1 from public.qm_items), 0), public.qm_clean_recipe(d->'recipe'))
     returning * into it;
   end if;
   update public.qm_settings set menu_version = menu_version + 1 where id = 1;
@@ -428,7 +573,7 @@ end $$;
 
 create or replace function public.qm_set_available(p_pin text, p_id uuid, p_on boolean)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare err text := public.qm_pin_error('admin', p_pin);
+declare err text := public.qm_pin_error('manage', p_pin);
 begin
   if err is not null then return jsonb_build_object('error', err); end if;
   update public.qm_items set available = coalesce(p_on, true) where id = p_id;
@@ -471,7 +616,7 @@ end $$;
 
 create or replace function public.qm_create_bill(p_pin text, p_table text, p_discount numeric, p_customer text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare err text := public.qm_pin_error('admin', p_pin); s public.qm_settings; o record; l jsonb; k text;
+declare err text := public.qm_pin_error('billing', p_pin); s public.qm_settings; o record; l jsonb; k text;
   agg jsonb := '{}'::jsonb; pos int := 0; ids jsonb := '[]'::jsonb; sub numeric := 0; disc numeric; taxable numeric; half numeric; exact numeric; total numeric;
   b public.qm_bills; n int;
 begin
@@ -513,7 +658,7 @@ end $$;
 
 create or replace function public.qm_pay_bill(p_pin text, p_id uuid, p_method text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare err text := public.qm_pin_error('admin', p_pin); b public.qm_bills;
+declare err text := public.qm_pin_error('billing', p_pin); b public.qm_bills;
 begin
   if err is not null then return jsonb_build_object('error', err); end if;
   if p_method not in ('UPI', 'Cash', 'Card') then return jsonb_build_object('error', 'Unknown payment method.'); end if;
@@ -524,7 +669,7 @@ end $$;
 
 create or replace function public.qm_cancel_bill(p_pin text, p_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare err text := public.qm_pin_error('admin', p_pin);
+declare err text := public.qm_pin_error('manage', p_pin);
 begin
   if err is not null then return jsonb_build_object('error', err); end if;
   update public.qm_bills set status = 'cancelled' where id = p_id and status = 'unpaid';
@@ -536,7 +681,7 @@ end $$;
 -- ---------------------------------------------------------------- expenses, staff, attendance (admin PIN)
 create or replace function public.qm_save_expense(p_pin text, p_data jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare err text := public.qm_pin_error('admin', p_pin); d jsonb := coalesce(p_data, '{}'::jsonb); e public.qm_expenses;
+declare err text := public.qm_pin_error('manage', p_pin); d jsonb := coalesce(p_data, '{}'::jsonb); e public.qm_expenses;
   t text := btrim(left(coalesce(d->>'title', ''), 80)); a numeric; dy date;
 begin
   if err is not null then return jsonb_build_object('error', err); end if;
@@ -558,7 +703,7 @@ end $$;
 
 create or replace function public.qm_delete_expense(p_pin text, p_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare err text := public.qm_pin_error('admin', p_pin);
+declare err text := public.qm_pin_error('manage', p_pin);
 begin
   if err is not null then return jsonb_build_object('error', err); end if;
   delete from public.qm_expenses where id = p_id;
@@ -567,7 +712,7 @@ end $$;
 
 create or replace function public.qm_save_staff(p_pin text, p_data jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare err text := public.qm_pin_error('admin', p_pin); d jsonb := coalesce(p_data, '{}'::jsonb); x public.qm_staff;
+declare err text := public.qm_pin_error('manage', p_pin); d jsonb := coalesce(p_data, '{}'::jsonb); x public.qm_staff;
   nm text := btrim(left(coalesce(d->>'name', ''), 60));
 begin
   if err is not null then return jsonb_build_object('error', err); end if;
@@ -587,7 +732,7 @@ end $$;
 -- p_status '' removes the mark for that day.
 create or replace function public.qm_mark_attendance(p_pin text, p_staff uuid, p_day date, p_status text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare err text := public.qm_pin_error('admin', p_pin); a public.qm_attendance;
+declare err text := public.qm_pin_error('manage', p_pin); a public.qm_attendance;
 begin
   if err is not null then return jsonb_build_object('error', err); end if;
   if p_day is null or p_day > current_date + 1 then return jsonb_build_object('error', 'Attendance cannot be marked for a future day.'); end if;
@@ -601,6 +746,54 @@ begin
   on conflict (staff_id, day) do update set status = excluded.status, at = now()
   returning * into a;
   return to_jsonb(a);
+end $$;
+
+-- ---------------------------------------------------------------- stock (owner or manager)
+create or replace function public.qm_save_stock(p_pin text, p_data jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare err text := public.qm_pin_error('manage', p_pin); d jsonb := coalesce(p_data, '{}'::jsonb); k public.qm_stock;
+  nm text := btrim(left(coalesce(d->>'name', ''), 60)); un text := coalesce(nullif(btrim(left(d->>'unit', 10)), ''), 'pcs');
+  low numeric := greatest(0, coalesce(nullif(d->>'low_at', '')::numeric, 0)); q numeric := coalesce(nullif(d->>'qty', '')::numeric, 0);
+begin
+  if err is not null then return jsonb_build_object('error', err); end if;
+  if nm = '' then return jsonb_build_object('error', 'Please enter the name.'); end if;
+  if nullif(d->>'id', '') is not null and exists (select 1 from public.qm_stock where id = (d->>'id')::uuid) then
+    update public.qm_stock set name = nm, unit = un, low_at = round(low, 3) where id = (d->>'id')::uuid returning * into k;
+  else
+    if (select count(*) from public.qm_stock) >= 300 then return jsonb_build_object('error', 'Too many stock items.'); end if;
+    insert into public.qm_stock (name, unit, qty, low_at, full_at) values (nm, un, round(q, 3), round(low, 3), greatest(round(q, 3), 0)) returning * into k;
+    if q <> 0 then insert into public.qm_stock_log (stock_id, change, qty_after, kind, note) values (k.id, k.qty, k.qty, 'new', 'Opening stock'); end if;
+  end if;
+  return to_jsonb(k);
+exception when invalid_text_representation or numeric_value_out_of_range then
+  return jsonb_build_object('error', 'Please check the numbers.');
+end $$;
+
+-- p_kind: 'buy' (add), 'use' (used or wasted: take away), 'count' (set to the counted amount)
+create or replace function public.qm_stock_move(p_pin text, p_id uuid, p_kind text, p_amount numeric, p_note text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare err text := public.qm_pin_error('manage', p_pin); k public.qm_stock; ch numeric; a numeric := round(coalesce(p_amount, 0), 3);
+begin
+  if err is not null then return jsonb_build_object('error', err); end if;
+  if p_kind not in ('buy','use','count') or a < 0 or a > 9999999 then return jsonb_build_object('error', 'Please check the amount.'); end if;
+  select * into k from public.qm_stock where id = p_id for update;
+  if not found then return jsonb_build_object('error', 'Stock item not found.'); end if;
+  ch := case p_kind when 'buy' then a when 'use' then -a else a - k.qty end;
+  update public.qm_stock set qty = qty + ch, updated_at = now(),
+    full_at = case when p_kind in ('buy','count') then greatest(qty + ch, case when p_kind = 'buy' then full_at else 0 end) else full_at end
+  where id = p_id returning * into k;
+  insert into public.qm_stock_log (stock_id, change, qty_after, kind, note) values (k.id, ch, k.qty, p_kind, left(btrim(coalesce(p_note, '')), 120));
+  delete from public.qm_stock_log where at < now() - interval '120 days';
+  return to_jsonb(k);
+end $$;
+
+create or replace function public.qm_delete_stock(p_pin text, p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare err text := public.qm_pin_error('manage', p_pin);
+begin
+  if err is not null then return jsonb_build_object('error', err); end if;
+  delete from public.qm_stock where id = p_id;
+  return jsonb_build_object('ok', true);
 end $$;
 
 -- Everything for a report period (dates are the restaurant's local dates, both included).
@@ -642,7 +835,8 @@ begin
     if f.proname in ('qm_public', 'qm_menu', 'qm_place_order', 'qm_guest', 'qm_call', 'qm_add_feedback', 'qm_check', 'qm_kitchen',
                      'qm_update_order', 'qm_done_call', 'qm_admin', 'qm_save_settings', 'qm_save_item', 'qm_set_available',
                      'qm_delete_item', 'qm_move_item', 'qm_create_bill', 'qm_pay_bill', 'qm_cancel_bill',
-                     'qm_save_expense', 'qm_delete_expense', 'qm_save_staff', 'qm_mark_attendance', 'qm_range') then
+                     'qm_save_expense', 'qm_delete_expense', 'qm_save_staff', 'qm_mark_attendance', 'qm_range',
+                     'qm_save_stock', 'qm_stock_move', 'qm_delete_stock') then
       execute format('grant execute on function %s to anon, authenticated', f.sig);
     end if;
   end loop;

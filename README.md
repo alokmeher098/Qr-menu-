@@ -2,7 +2,7 @@
 
 QR code menu and ordering for restaurants and cafes.
 
-Guests scan the QR code on their table, choose food and order from their phone, then watch a live cooking timer. The chef confirms each order on any phone and sets the preparation time. Waiters can take orders on their phone too. The owner sees a dashboard (sales, expenses, profit), and manages the menu, prices, photos, GST bills with UPI payment, expenses, staff attendance, monthly reports with Excel download, and customer feedback.
+Guests scan the QR code on their table, choose food and order from their phone, then watch a live cooking timer. The chef confirms each order on any phone and sets the preparation time. Waiters can take orders on their phone too. The owner sees a dashboard (sales, expenses, profit), and manages the menu, prices, photos, GST bills with UPI payment, stock (which goes down by itself from each dish's recipe), expenses, staff attendance, monthly reports with Excel download, and customer feedback. Owner, manager, cashier and kitchen each have their own PIN and see only their part.
 
 ## Screens
 
@@ -12,9 +12,16 @@ Guests scan the QR code on their table, choose food and order from their phone, 
 | `menu.html?t=5` | Guests (opened from the table QR) | Menu, cart, live order timer, call waiter, bill with UPI pay button, feedback |
 | `kitchen.html` | Chef (any phone or tablet) | New orders with sound, accept with cooking time, ready, served |
 | `waiter.html` | Waiters (own phone, kitchen PIN) | Pick a table, add dishes, send to kitchen; food-ready alerts, mark served, table calls |
-| `admin.html` | Owner / manager | Dashboard (sales, expenses, profit), tables, GST bills, menu and photos, expenses, staff attendance, monthly report with Excel download, feedback, QR codes, settings |
+| `admin.html` | Owner, manager, cashier | Dashboard (sales, expenses, profit), tables, GST bills, menu and photos, stock and recipes, expenses, staff attendance, monthly report with Excel download, feedback, QR codes, settings |
 
-Demo PINs: kitchen `1111`, admin `1234` (change them in Admin, Settings).
+Demo PINs (change them in Admin, Settings):
+
+| Login | PIN | Can use |
+|---|---|---|
+| Owner | `1234` | Everything |
+| Manager | `5555` | Tables, bills, menu sold-out switch, stock, staff, expenses, feedback, QR codes |
+| Cashier | `7777` | Tables and bills (cannot cancel a bill) |
+| Kitchen & waiters | `1111` | Kitchen page and waiter page |
 
 ## Run it
 
@@ -46,5 +53,5 @@ To set up a real restaurant, follow **[SETUP.md](SETUP.md)** step by step.
 
 - Every database table is locked (Row Level Security, no direct access). The website can only call the `qm_*` functions in `supabase/setup.sql`.
 - Guests do not log in. They can read the menu, place orders (prices always come from the database), see only their own orders by their secret order id, call a waiter and leave feedback.
-- Kitchen and admin actions need a PIN, stored only as a bcrypt hash. 10 wrong PINs in 15 minutes pause PIN sign-in for 15 minutes.
+- Staff actions need a PIN, stored only as a bcrypt hash. The database checks each login's permission on every action, so a cashier PIN cannot read expenses or cancel bills even outside the website. 10 wrong PINs in 15 minutes pause PIN sign-in for 15 minutes.
 - Only the publishable (anon) key goes in `js/config.js`, never the secret key.
