@@ -25,14 +25,25 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000.
 
-## Current status: demo (no backend)
+## Two modes
 
-All data is saved in the browser's local storage, so the guest, kitchen and admin screens only update each other when they are open on the same device. This is meant for showing the product to restaurant owners.
+**Demo mode** (default, `js/config.js` left empty): all data is saved in the browser, with a sample restaurant and sample orders. The guest, kitchen and admin screens update each other when open on the same device. Use it for sales demos.
 
-To run it in a real restaurant, the next step is a backend (planned: Supabase for the database, real-time orders and photo storage). Only `js/store.js` needs to be replaced; the pages call the data through its functions.
+**Live mode** (a restaurant's Supabase URL and key in `js/config.js`): guest phones, the kitchen phone and the admin screen connect through the restaurant's own free Supabase project, from anywhere. Screens refresh every 3 to 5 seconds.
+
+To set up a real restaurant, follow **[SETUP.md](SETUP.md)** step by step.
 
 ## Files
 
-- `js/store.js`: all data (menu, orders, bills, feedback, settings)
+- `supabase/setup.sql`: database tables and secure functions (paste into Supabase SQL Editor)
+- `js/config.js`: the restaurant's Supabase URL and publishable key (empty = demo mode)
+- `js/store.js`: all data access for both modes
 - `js/ui.js`: shared helpers (money format, receipt, UPI link, QR, photo resize, sounds)
 - `js/qrcode.js`: QR code generator by Kazuhiko Arase (MIT licence)
+
+## Security
+
+- Every database table is locked (Row Level Security, no direct access). The website can only call the `qm_*` functions in `supabase/setup.sql`.
+- Guests do not log in. They can read the menu, place orders (prices always come from the database), see only their own orders by their secret order id, call a waiter and leave feedback.
+- Kitchen and admin actions need a PIN, stored only as a bcrypt hash. 10 wrong PINs in 15 minutes pause PIN sign-in for 15 minutes.
+- Only the publishable (anon) key goes in `js/config.js`, never the secret key.

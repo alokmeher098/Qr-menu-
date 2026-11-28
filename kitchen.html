@@ -88,6 +88,7 @@
 <body>
 <div id="app"></div>
 <script src="js/ui.js"></script>
+<script src="js/config.js"></script>
 <script src="js/store.js"></script>
 <script>
 (function () {
@@ -95,22 +96,27 @@
   var esc = UI.esc, S = DB.settings(), orders = [], seen = null, pick = {}, tab = 'new', sound = UI.local('qm-sound') !== false, audio = false, tickT, remindT, unsub;
   var PREPS = [5, 10, 15, 20, 25, 30, 45];
   var app = document.getElementById('app');
-  document.title = 'Kitchen · ' + S.name;
+  if (S.name) document.title = 'Kitchen · ' + S.name;
 
-  if (UI.session('qm-kitchen') === '1') start(); else login();
+  DB.restore('kitchen').then(function (ok) { if (ok) start(); else login(); });
 
   function login(msg) {
-    app.innerHTML = '<div class="login"><form id="f"><h1>👨‍🍳 Kitchen</h1><p>' + esc(S.name) + '<br>New orders from tables appear here.</p>' +
+    app.innerHTML = '<div class="login"><form id="f"><h1>👨‍🍳 Kitchen</h1><p>' + (S.name ? esc(S.name) + '<br>' : '') + 'New orders from tables appear here.</p>' +
       '<input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" aria-label="Kitchen PIN" required>' +
-      '<button type="submit">Open kitchen</button><div class="err" id="err">' + esc(msg || '') + '</div><div class="hint">Demo kitchen PIN: 1111</div></form></div>';
+      '<button type="submit">Open kitchen</button><div class="err" id="err">' + esc(msg || '') + '</div>' + (DB.live ? '' : '<div class="hint">Demo kitchen PIN: 1111</div>') + '</form></div>';
     document.getElementById('pin').focus();
     document.getElementById('f').onsubmit = function (e) {
       e.preventDefault(); UI.unlockAudio(); audio = true;
-      try { DB.checkPin('kitchen', document.getElementById('pin').value.trim()); UI.session('qm-kitchen', '1'); start(); }
-      catch (er) { document.getElementById('err').textContent = er.userMessage; }
+      document.getElementById('err').textContent = 'Checking…';
+      DB.login('kitchen', document.getElementById('pin').value).then(start, function (er) { document.getElementById('err').textContent = er.userMessage || 'Could not sign in.'; });
     };
   }
   function start() {
+    app.innerHTML = '<div class="login"><p>Loading orders…</p></div>';
+    DB.init('kitchen').then(build, function (e) { login(e.userMessage); });
+  }
+  function build() {
+    S = DB.settings(); document.title = 'Kitchen · ' + S.name;
     app.innerHTML = '<button class="soundbar" id="sb"' + (audio || !sound ? ' hidden' : '') + '>🔔 Tap here to turn on the new-order sound</button>' +
       '<header><h1>' + esc(S.name) + '<small>Kitchen</small></h1><span class="clock" id="clock"></span>' +
       '<button class="hbtn' + (sound ? ' on' : '') + '" id="snd"></button><button class="hbtn" id="fs">Full screen</button><button class="hbtn" id="out">Lock</button></header>' +
@@ -122,14 +128,14 @@
     unsub = DB.onChange(load);
     tickT = setInterval(tick, 1000);
     remindT = setInterval(function () {
-      if (sound && orders.some(function (o) { return o.status === 'placed' && Date.now() - Date.parse(o.created_at) > 60000; })) UI.beep(2, 990);
+      if (sound && orders.some(function (o) { return o.status === 'placed' && DB.now() - Date.parse(o.created_at) > 60000; })) UI.beep(2, 990);
     }, 30000);
   }
   function soundLabel() { var b = document.getElementById('snd'); b.className = 'hbtn' + (sound ? ' on' : ''); b.textContent = sound ? '🔔 Sound on' : '🔕 Sound off'; }
 
   function load() {
     S = DB.settings();
-    orders = DB.orders(Date.now() - 18 * 36e5);
+    orders = DB.orders(DB.now() - 18 * 36e5);
     var fresh = seen ? orders.filter(function (o) { return o.status === 'placed' && !seen[o.id]; }) : [];
     seen = seen || {};
     orders.forEach(function (o) { seen[o.id] = 1; });
@@ -201,7 +207,7 @@
       if (a) a.textContent = o.status === 'placed' ? UI.ago(o.created_at) : o.status === 'preparing' ? 'started ' + UI.ago(o.accepted_at) : o.status === 'ready' ? 'ready ' + UI.ago(o.ready_at) : '';
       if (o.status !== 'preparing') return;
       var t = document.querySelector('[data-timer="' + o.id + '"]'); if (!t) return;
-      var left = Date.parse(o.eta) - Date.now(), total = Date.parse(o.eta) - Date.parse(o.accepted_at);
+      var left = Date.parse(o.eta) - DB.now(), total = Date.parse(o.eta) - Date.parse(o.accepted_at);
       t.className = 'timer' + (left < 0 ? ' late' : '');
       t.querySelector('b').textContent = mmss(left);
       t.querySelector('span').textContent = left < 0 ? 'over time' : 'left · due ' + UI.time(o.eta);
@@ -214,17 +220,18 @@
     if (b.id === 'sb') { UI.unlockAudio(); audio = true; b.hidden = true; UI.beep(1); return; }
     if (b.dataset.tab) { tab = b.dataset.tab; render(); return; }
     if (b.dataset.pick) { pick[b.dataset.pick] = +b.dataset.m; var inp = document.querySelector('[data-custom="' + b.dataset.pick + '"]'); if (inp) inp.value = ''; marks(b.dataset.pick); return; }
-    if (b.dataset.call) { DB.doneCall(b.dataset.call); return; }
+    if (b.dataset.call) { b.disabled = true; DB.doneCall(b.dataset.call).catch(function (er) { b.disabled = false; UI.toast(er.userMessage || 'Could not update'); }); return; }
     if (b.id === 'snd') { sound = !sound; UI.local('qm-sound', sound); soundLabel(); if (sound) { UI.unlockAudio(); audio = true; document.getElementById('sb').hidden = true; UI.beep(1); } return; }
     if (b.id === 'fs') { var d = document.documentElement; try { if (!document.fullscreenElement) d.requestFullscreen(); else document.exitFullscreen(); } catch (er) {} return; }
-    if (b.id === 'out') { if (unsub) unsub(); clearInterval(tickT); clearInterval(remindT); UI.session('qm-kitchen', null); seen = null; login(); return; }
+    if (b.id === 'out') { DB.logout('kitchen'); location.reload(); return; }
     var act = b.dataset.act, id = b.dataset.id; if (!act) return;
     if (act === 'reject' && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again'; return; }
-    try {
-      DB.updateOrder(id, act, act === 'accept' ? pick[id] : 5);
-      if (act === 'accept') { UI.toast('Accepted · guest sees ' + pick[id] + ' min'); if (window.innerWidth <= 860) { tab = 'prep'; render(); } }
+    b.disabled = true;
+    var mins = act === 'accept' ? pick[id] : 5;
+    DB.updateOrder(id, act, mins).then(function () {
+      if (act === 'accept') { UI.toast('Accepted · guest sees ' + mins + ' min'); if (window.innerWidth <= 860) { tab = 'prep'; render(); } }
       if (act === 'ready') UI.toast('Marked ready · guest notified');
-    } catch (er) { UI.toast(er.userMessage || 'Could not update'); }
+    }, function (er) { b.disabled = false; UI.toast(er.userMessage || 'Could not update'); });
   }
 })();
 </script>

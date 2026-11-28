@@ -139,6 +139,7 @@
 <div id="printArea"></div>
 <script src="js/qrcode.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/config.js"></script>
 <script src="js/store.js"></script>
 <script>
 (function () {
@@ -154,22 +155,26 @@
   function modal(html) { layer.innerHTML = '<div class="scrim" data-close="1"></div><div class="card modal" role="dialog">' + html + '</div>'; }
   function stars(n) { return '<span class="gold">' + '★★★★★'.slice(0, Math.round(n)) + '</span><span style="color:#ddd">' + '★★★★★'.slice(0, 5 - Math.round(n)) + '</span>'; }
 
-  if (UI.session('qm-admin') === '1') boot(); else login();
+  DB.restore('admin').then(function (ok) { if (ok) boot(); else login(); });
 
   function login(msg) {
-    app.innerHTML = '<div class="login"><form class="card" id="f"><h1>Owner admin</h1><p class="muted" style="margin:4px 0 0">' + esc(S.name) + '</p>' +
+    app.innerHTML = '<div class="login"><form class="card" id="f"><h1>Owner admin</h1><p class="muted" style="margin:4px 0 0">' + esc(S.name || '') + '</p>' +
       '<label class="l" for="pin">Admin PIN</label><input class="field" id="pin" type="password" inputmode="numeric" required>' +
-      '<button class="btn brand full" type="submit">Sign in</button><div class="err" id="err">' + esc(msg || '') + '</div><p class="muted" style="font-size:12px;margin:6px 0 0">Demo admin PIN: 1234</p></form></div>';
+      '<button class="btn brand full" type="submit">Sign in</button><div class="err" id="err">' + esc(msg || '') + '</div>' + (DB.live ? '' : '<p class="muted" style="font-size:12px;margin:6px 0 0">Demo admin PIN: 1234</p>') + '</form></div>';
     document.getElementById('pin').focus();
     document.getElementById('f').onsubmit = function (e) {
       e.preventDefault();
-      try { DB.checkPin('admin', document.getElementById('pin').value.trim()); UI.session('qm-admin', '1'); boot(); }
-      catch (er) { document.getElementById('err').textContent = er.userMessage; }
+      document.getElementById('err').textContent = 'Checking…';
+      DB.login('admin', document.getElementById('pin').value).then(boot, function (er) { document.getElementById('err').textContent = er.userMessage || 'Could not sign in.'; });
     };
   }
 
   var TABS = [['live', 'Tables'], ['bills', 'Bills'], ['menu', 'Menu'], ['feedback', 'Feedback'], ['reports', 'Reports'], ['qr', 'QR codes'], ['settings', 'Settings']];
   function boot() {
+    app.innerHTML = '<div class="login"><p class="muted">Loading…</p></div>';
+    DB.init('admin').then(draw, function (e) { login(e.userMessage); });
+  }
+  function draw() {
     S = DB.settings(); UI.brand(S); document.title = 'Admin · ' + S.name;
     app.innerHTML = '<header><div class="wrap">' + (S.logo ? '<img class="logo" src="' + esc(S.logo) + '" alt="">' : '') + '<h1>' + esc(S.name) + '</h1>' +
       '<a href="kitchen.html" target="_blank">Kitchen ↗</a><a href="menu.html?t=1" target="_blank">Customer menu ↗</a><button id="out">Lock</button></div></header>' +
@@ -259,7 +264,7 @@
     var list = DB.bills(since(billFilter)).reverse();
     var paid = list.filter(function (b) { return b.status === 'paid'; }), unpaid = list.filter(function (b) { return b.status === 'unpaid'; });
     var by = {}; paid.forEach(function (b) { by[b.method] = (by[b.method] || 0) + b.total; });
-    main().innerHTML = sampleNote() + '<div class="bar"><h2>Bills</h2>' + seg('bf', billFilter, [['today', 'Today'], ['7', '7 days'], ['30', '30 days'], ['all', 'All']]) + '</div>' +
+    main().innerHTML = sampleNote() + '<div class="bar"><h2>Bills</h2>' + seg('bf', billFilter, [['today', 'Today'], ['7', '7 days'], ['30', '30 days']]) + '</div>' +
       '<div class="stats"><div class="card stat"><b>' + money(paid.reduce(function (s, b) { return s + b.total; }, 0)) + '</b><span>Collected (' + paid.length + ' bills)</span></div>' +
       '<div class="card stat"><b style="color:var(--warn)">' + money(unpaid.reduce(function (s, b) { return s + b.total; }, 0)) + '</b><span>Unpaid (' + unpaid.length + ')</span></div>' +
       ['UPI', 'Cash', 'Card'].map(function (m) { return '<div class="card stat"><b>' + money(by[m] || 0) + '</b><span>' + m + '</span></div>'; }).join('') + '</div>' +
@@ -317,16 +322,16 @@
     var del = document.getElementById('i-del');
     if (del) del.onclick = function () {
       if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'Tap again to delete'; return; }
-      DB.deleteItem(it.id); closeModal(); rMenu(); UI.toast('Dish deleted');
+      DB.deleteItem(it.id).then(function () { closeModal(); rMenu(); UI.toast('Dish deleted'); }, function (er) { document.getElementById('ierr').textContent = er.userMessage || 'Could not delete.'; });
     };
     document.getElementById('itf').onsubmit = function (e) {
       e.preventDefault();
       var v = function (id) { return document.getElementById(id).value; };
-      try {
-        DB.saveItem({ id: it.id, name: v('i-name'), price: v('i-price'), category: v('i-cat'), prep: v('i-prep'), description: v('i-desc'), emoji: v('i-emoji'), photo: photo,
-          veg: document.getElementById('i-veg').checked, bestseller: document.getElementById('i-best').checked, available: document.getElementById('i-av').checked });
+      var btn = e.submitter || document.querySelector('#itf [type=submit]'); btn.disabled = true;
+      DB.saveItem({ id: it.id, name: v('i-name'), price: v('i-price'), category: v('i-cat'), prep: v('i-prep'), description: v('i-desc'), emoji: v('i-emoji'), photo: photo,
+        veg: document.getElementById('i-veg').checked, bestseller: document.getElementById('i-best').checked, available: document.getElementById('i-av').checked }).then(function () {
         closeModal(); rMenu(); UI.toast('Saved');
-      } catch (er) { document.getElementById('ierr').textContent = er.userMessage || er.message; }
+      }, function (er) { btn.disabled = false; document.getElementById('ierr').textContent = er.userMessage || er.message; });
     };
     document.getElementById('i-name').focus();
   }
@@ -360,7 +365,7 @@
     var hours = {}; bills.forEach(function (b) { var h = new Date(b.created_at).getHours(); hours[h] = (hours[h] || 0) + b.total; });
     var hk = Object.keys(hours).map(Number).sort(function (a, b) { return a - b; }), hMax = Math.max.apply(null, hk.map(function (h) { return hours[h]; }).concat([1]));
     var hl = function (h) { var d = new Date(); d.setHours(h, 0); return d.toLocaleTimeString([], { hour: 'numeric' }); };
-    main().innerHTML = sampleNote() + '<div class="bar"><h2>Sales report</h2>' + seg('rg', range, [['today', 'Today'], ['7', '7 days'], ['30', '30 days'], ['all', 'All time']]) + '</div>' +
+    main().innerHTML = sampleNote() + '<div class="bar"><h2>Sales report</h2>' + seg('rg', range, [['today', 'Today'], ['7', '7 days'], ['30', '30 days']]) + '</div>' +
       '<div class="stats"><div class="card stat"><b>' + money(sales) + '</b><span>Sales collected</span></div><div class="card stat"><b>' + bills.length + '</b><span>Paid bills</span></div>' +
       '<div class="card stat"><b>' + money(bills.length ? sales / bills.length : 0) + '</b><span>Average bill</span></div><div class="card stat"><b>' + money(gst) + '</b><span>GST collected</span></div>' +
       '<div class="card stat"><b>' + (avgPrep == null ? '–' : avgPrep + ' min') + '</b><span>Avg. order → food ready</span></div></div>' +
@@ -403,13 +408,13 @@
       '<div><label class="l" for="s-gst">GST rate % (restaurants usually 5)</label><input class="field" id="s-gst" type="number" min="0" max="28" step="0.5" value="' + esc(S.gstRate) + '"></div>' +
       '<div><label class="l" for="s-cur">Currency symbol</label><input class="field" id="s-cur" maxlength="4" value="' + esc(S.currency) + '"></div>' +
       '<div><label class="l" for="s-upi">UPI ID for payments</label><input class="field" id="s-upi" maxlength="60" placeholder="name@bank" value="' + esc(S.upiId) + '"></div>' +
-      '<div><label class="l" for="s-upin">Name shown in UPI apps</label><input class="field" id="s-upin" maxlength="60" value="' + esc(S.upiName) + '"></div></div>' +
+      '<div><label class="l" for="s-upin">Name shown in UPI apps</label><input class="field" id="s-upin" maxlength="60" placeholder="Same as restaurant name" value="' + esc(S.upiName) + '"></div></div>' +
       '<label class="l" for="s-foot">Message at the bottom of the bill</label><input class="field" id="s-foot" maxlength="120" value="' + esc(S.billFooter) + '"></div>' +
       '<div class="card"><b>PINs</b> <span class="muted" style="font-size:13px">Leave empty to keep the current PIN</span><div class="grid2"><div><label class="l" for="s-kpin">New kitchen PIN</label><input class="field" id="s-kpin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></div>' +
       '<div><label class="l" for="s-apin">New admin PIN</label><input class="field" id="s-apin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></div></div></div>' +
       '<div class="err" id="serr" style="margin:0"></div><div><button class="btn brand" type="submit">Save settings</button></div></form>' +
-      '<div class="card" style="max-width:760px;margin-top:14px"><b>Demo data</b><p class="muted" style="margin:4px 0 10px;font-size:14px">This demo saves everything in this browser only.</p>' +
-      (DB.hasSample() ? '<button class="btn line" id="clearSample">Remove sample orders, bills and reviews</button> ' : '') + '<button class="btn line danger" id="reset">Start again with the sample restaurant</button></div>';
+      (DB.live ? '' : '<div class="card" style="max-width:760px;margin-top:14px"><b>Demo data</b><p class="muted" style="margin:4px 0 10px;font-size:14px">This demo saves everything in this browser only.</p>' +
+      (DB.hasSample() ? '<button class="btn line" id="clearSample">Remove sample orders, bills and reviews</button> ' : '') + '<button class="btn line danger" id="reset">Start again with the sample restaurant</button></div>');
     var lg = function () { document.getElementById('lg').innerHTML = logo ? '<img src="' + esc(logo) + '" alt="">' : '🏪'; };
     lg();
     document.getElementById('lgr').onclick = function () { logo = ''; lg(); };
@@ -419,15 +424,15 @@
       var v = function (id) { return document.getElementById(id).value.trim(); };
       var kp = v('s-kpin'), ap = v('s-apin');
       if ((kp && !/^\d{4,8}$/.test(kp)) || (ap && !/^\d{4,8}$/.test(ap))) { document.getElementById('serr').textContent = 'PINs must be 4 to 8 digits.'; return; }
-      try {
-        S = DB.saveSettings({ name: v('s-name'), tagline: v('s-tag'), color: v('s-color'), logo: logo, address: v('s-addr'), phone: v('s-phone'), gstin: v('s-gstin').toUpperCase(),
-          fssai: v('s-fssai'), gstRate: v('s-gst'), currency: v('s-cur') || '₹', upiId: v('s-upi'), upiName: v('s-upin'), billFooter: v('s-foot'), kitchenPin: kp, adminPin: ap });
-        boot(); show('settings'); UI.toast('Settings saved');
-      } catch (er) { document.getElementById('serr').textContent = er.userMessage || er.message; }
+      DB.saveSettings({ name: v('s-name'), tagline: v('s-tag'), color: v('s-color'), logo: logo, address: v('s-addr'), phone: v('s-phone'), gstin: v('s-gstin').toUpperCase(),
+        fssai: v('s-fssai'), gstRate: v('s-gst'), currency: v('s-cur') || '₹', upiId: v('s-upi'), upiName: v('s-upin'), billFooter: v('s-foot'), kitchenPin: kp, adminPin: ap }).then(function (s2) {
+        S = s2; draw(); show('settings'); UI.toast('Settings saved');
+      }, function (er) { document.getElementById('serr').textContent = er.userMessage || er.message; });
     };
   }
 
   // ---------------- clicks ----------------
+  function fail(er) { UI.toast((er && er.userMessage) || 'Could not save. Please try again.'); }
   function printHtml(html) {
     document.getElementById('printArea').innerHTML = html;
     try { window.print(); } catch (e) {}
@@ -437,22 +442,25 @@
     if (!b) return;
     var d = b.dataset;
     if (d.tab) return show(d.tab);
-    if (b.id === 'out') { UI.session('qm-admin', null); return login(); }
+    if (b.id === 'out') { DB.logout('admin'); return location.reload(); }
     if (d.seg === 'bf') { billFilter = d.v; return rBills(); }
     if (d.seg === 'rg') { range = d.v; return rReports(); }
     if (d.table) return tableModal(d.table);
-    if (d.call) return DB.doneCall(d.call);
+    if (d.call) { b.disabled = true; return DB.doneCall(d.call).catch(fail); }
     if (d.openbill) return billModal(d.openbill);
     if (b.id === 'add') return editItem();
     if (d.edit) return editItem(DB.menu().find(function (i) { return i.id === d.edit; }));
-    if (d.avail) { var it = DB.menu().find(function (i) { return i.id === d.avail; }); DB.setAvailable(it.id, !it.available); rMenu(); return UI.toast(it.name + (it.available ? ' marked sold out' : ' is available again')); }
-    if (d.up || d.down) { DB.moveItem(d.up || d.down, d.up ? -1 : 1); return rMenu(); }
+    if (d.avail) {
+      var it = DB.menu().find(function (i) { return i.id === d.avail; }); b.disabled = true;
+      return DB.setAvailable(it.id, !it.available).then(function () { rMenu(); UI.toast(it.name + (it.available ? ' marked sold out' : ' is available again')); }, fail);
+    }
+    if (d.up || d.down) { b.disabled = true; return DB.moveItem(d.up || d.down, d.up ? -1 : 1).then(rMenu, fail); }
     if (b.id === 'printqr') return printHtml('<div class="qrs">' + qrCards() + '</div>');
-    if (b.id === 'savetables') { S = DB.saveSettings({ tables: document.getElementById('ntables').value }); rQr(); return UI.toast('Tables updated'); }
-    if (b.id === 'clearSample') { DB.clearSample(); show(tab); return UI.toast('Sample data removed'); }
+    if (b.id === 'savetables') return DB.saveSettings({ tables: document.getElementById('ntables').value }).then(function (s2) { S = s2; rQr(); UI.toast('Tables updated'); }, fail);
+    if (b.id === 'clearSample') return DB.clearSample().then(function () { show(tab); UI.toast('Sample data removed'); });
     if (b.id === 'reset') {
       if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Tap again: this erases your menu, bills and settings'; return; }
-      DB.reset(); UI.session('qm-admin', null); location.hash = ''; location.reload();
+      DB.reset().then(function () { DB.logout('admin'); location.hash = ''; location.reload(); });
     }
   }
   layer.onclick = function (e) {
@@ -463,15 +471,16 @@
     if (b.id === 'mkbill') {
       var t = d.t, sub = DB.unbilled(t).reduce(function (s, o) { return s + o.subtotal; }, 0), x = Number(document.getElementById('disc').value) || 0;
       var disc = document.getElementById('dtype').value === 'pct' ? sub * Math.min(100, x) / 100 : x;
-      try { var bill = DB.createBill(t, disc, document.getElementById('cust').value); billModal(bill.id); UI.toast('Bill created. The guest can see it on their phone.'); }
-      catch (er) { UI.toast(er.userMessage || 'Could not make the bill'); }
+      b.disabled = true;
+      DB.createBill(t, disc, document.getElementById('cust').value).then(function (bill) { billModal(bill.id); UI.toast('Bill created. The guest can see it on their phone.'); },
+        function (er) { b.disabled = false; UI.toast(er.userMessage || 'Could not make the bill'); });
       return;
     }
-    if (d.pay) { DB.payBill(d.b, d.pay); billModal(d.b); return UI.toast('Marked paid by ' + d.pay); }
+    if (d.pay) { b.disabled = true; return DB.payBill(d.b, d.pay).then(function () { billModal(d.b); UI.toast('Marked paid by ' + d.pay); }, fail); }
     if (d.print) return printHtml(UI.receipt(DB.bill(d.print), S));
     if (d.cancel) {
       if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Tap again to cancel'; return; }
-      try { DB.cancelBill(d.cancel); closeModal(); UI.toast('Bill cancelled. The orders are open again.'); show(tab, true); } catch (er) { UI.toast(er.userMessage); }
+      DB.cancelBill(d.cancel).then(function () { closeModal(); UI.toast('Bill cancelled. The orders are open again.'); show(tab, true); }, fail);
     }
   };
 })();

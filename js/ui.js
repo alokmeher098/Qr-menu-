@@ -17,7 +17,7 @@
     return iso ? new Date(iso).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
   };
   UI.ago = function (iso) {
-    var m = Math.floor((Date.now() - Date.parse(iso)) / 6e4);
+    var m = Math.max(0, Math.floor(((window.DB ? DB.now() : Date.now()) - Date.parse(iso)) / 6e4));
     return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min ago';
   };
   UI.param = function (k) { return new URLSearchParams(location.search).get(k) || ''; };

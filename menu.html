@@ -157,11 +157,12 @@
 <div id="layer"></div>
 <script src="js/qrcode.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/config.js"></script>
 <script src="js/store.js"></script>
 <script>
 (function () {
   'use strict';
-  var esc = UI.esc, S = DB.settings(), menu = DB.menu();
+  var esc = UI.esc, S = {}, menu = [];
   var TABLE = UI.param('t') || UI.session('qm-table') || '';
   var CART_KEY = 'qm-cart-' + TABLE, MINE = 'qm-mine';
   var cart = UI.local(CART_KEY) || {}, vegOnly = false, query = '', current = null, tickT = null, lastStatus = {}, activeCat = '';
@@ -172,16 +173,22 @@
   function saveCart() { UI.local(CART_KEY, cart); }
   function item(id) { return menu.find(function (i) { return i.id === id; }); }
 
-  UI.brand(S);
-  document.title = S.name + ' · Menu';
-  Object.keys(cart).forEach(function (id) { if (!item(id)) delete cart[id]; });
-
-  DB.onChange(function () {
-    S = DB.settings(); menu = DB.menu(); UI.brand(S);
-    if (current) refreshTracker(); else if (!layer.innerHTML) renderMenu(true); else renderDock();
+  app.innerHTML = '<div class="empty" style="padding-top:120px">Loading the menu…</div>';
+  DB.init('guest', { track: (UI.local(MINE) || []).map(function (m) { return m.id; }) }).then(function () {
+    S = DB.settings(); menu = DB.menu();
+    UI.brand(S);
+    document.title = S.name + ' · Menu';
+    Object.keys(cart).forEach(function (id) { if (!item(id)) delete cart[id]; });
+    DB.onChange(function () {
+      S = DB.settings(); menu = DB.menu(); UI.brand(S);
+      if (current) refreshTracker(); else if (!layer.innerHTML) renderMenu(true); else renderDock();
+    });
+    window.addEventListener('hashchange', route);
+    route();
+  }).catch(function (e) {
+    app.innerHTML = '<div class="wrap empty" style="padding-top:100px">' + esc(e.userMessage || 'Could not load the menu.') +
+      '<br><br><button class="secondary" style="max-width:220px" onclick="location.reload()">Try again</button></div>';
   });
-  window.addEventListener('hashchange', route);
-  route();
 
   function route() {
     var m = location.hash.match(/order-([\w-]+)/);
@@ -298,8 +305,10 @@
       layer.onclick = function (e) {
         if (e.target.dataset.close) return closeSheet();
         var b = e.target.closest('[data-call]'); if (!b) return;
-        DB.call(TABLE, b.dataset.call); closeSheet();
-        UI.toast(b.dataset.call === 'bill' ? '🧾 Your bill is being prepared' : '🙋 A waiter is on the way to Table ' + TABLE);
+        var type = b.dataset.call; closeSheet();
+        DB.call(TABLE, type).then(function () {
+          UI.toast(type === 'bill' ? '🧾 Your bill is being prepared' : '🙋 A waiter is on the way to Table ' + TABLE);
+        }, function (er) { UI.toast(er.userMessage || 'Could not send. Please try again.'); });
       };
     });
   }
@@ -334,13 +343,12 @@
     if (!table) { t.focus(); t.style.borderColor = 'var(--brand)'; return; }
     UI.unlockAudio();
     btn.disabled = true; btn.textContent = 'Sending to the kitchen…';
-    try {
-      var o = DB.placeOrder(table, Object.keys(cart).map(function (id) { return { id: id, qty: cart[id] }; }),
-        document.getElementById('note').value.trim(), document.getElementById('nm').value.trim());
+    var nm = document.getElementById('nm').value.trim();
+    DB.placeOrder(table, Object.keys(cart).map(function (id) { return { id: id, qty: cart[id] }; }), document.getElementById('note').value.trim(), nm).then(function (o) {
       if (!TABLE) { TABLE = table; UI.session('qm-table', table); }
-      addMine(o); cart = {}; saveCart(); UI.local('qm-draft', { name: document.getElementById('nm').value });
+      addMine(o); cart = {}; saveCart(); UI.local('qm-draft', { name: nm });
       closeSheet(); location.hash = 'order-' + o.id;
-    } catch (e) { menu = DB.menu(); openCart(e.userMessage || 'Could not place the order. Please try again.'); }
+    }).catch(function (e) { menu = DB.menu(); openCart(e.userMessage || 'Could not place the order. Please try again.'); });
   }
 
   // ---------------- tracker ----------------
@@ -348,6 +356,13 @@
   function showTracker(id) {
     stopTracker(); window.onscroll = null; window.scrollTo(0, 0);
     current = DB.order(id);
+    if (!current && DB.live && !showTracker.tried) {
+      showTracker.tried = true;
+      app.innerHTML = '<div class="wrap empty" style="padding-top:120px">Loading your order…</div>';
+      DB.track(id).then(function () { showTracker(id); }, function () { showTracker(id); });
+      return;
+    }
+    showTracker.tried = false;
     if (!current) { app.innerHTML = '<div class="wrap track"><a href="#" class="back">← Menu</a><p class="empty">Order not found.</p></div>'; return; }
     lastStatus[id] = current.status;
     renderTracker();
@@ -409,8 +424,10 @@
         var k = b.parentNode.dataset.k; rating[k] = +b.dataset.star; b.parentNode.innerHTML = stars(rating[k]);
       } else if (b.id === 'fbs') {
         if (!rating.food) { UI.toast('Please tap a star for the food'); return; }
-        try { DB.addFeedback(o.table, rating.food, rating.service || rating.food, document.getElementById('fbt').value, o.id); rating = { food: 0, service: 0 }; renderTracker(); UI.toast('🙏 Thank you!'); }
-        catch (er) { UI.toast(er.userMessage || 'Could not send'); }
+        b.disabled = true;
+        DB.addFeedback(o.table, rating.food, rating.service || rating.food, document.getElementById('fbt').value, o.id).then(function () {
+          rating = { food: 0, service: 0 }; renderTracker(); UI.toast('🙏 Thank you!');
+        }, function (er) { b.disabled = false; UI.toast(er.userMessage || 'Could not send'); });
       }
     };
     clock();
@@ -427,8 +444,8 @@
       mid.innerHTML = '<div class="emoji">🧾</div><div class="small">Sent to kitchen</div>';
       h = 'Waiting for the chef to confirm'; s = 'Usually ready in about ' + est + '–' + (est + 5) + ' min';
     } else if (o.status === 'preparing') {
-      var a = Date.parse(o.accepted_at), z = Date.parse(o.eta), left = z - Date.now();
-      arc.style.strokeDashoffset = String(553 * (1 - Math.min(1, Math.max(0, (Date.now() - a) / Math.max(1, z - a)))));
+      var now = DB.now(), a = Date.parse(o.accepted_at), z = Date.parse(o.eta), left = z - now;
+      arc.style.strokeDashoffset = String(553 * (1 - Math.min(1, Math.max(0, (now - a) / Math.max(1, z - a)))));
       if (left > 0) {
         var m = Math.floor(left / 6e4), sec = Math.floor(left % 6e4 / 1000);
         mid.innerHTML = '<div class="big">' + m + ':' + (sec < 10 ? '0' : '') + sec + '</div><div class="small">min left</div>';
